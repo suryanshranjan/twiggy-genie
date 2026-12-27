@@ -168,5 +168,7 @@ Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
 
 | Tool | Used for |
 |---|---|
-| Claude Code (Claude Opus 5.6) | Wrote most of the code, tests and documentation in this repository, working from the brief and dataset. Separate Claude agents reviewed it against the rubric and for security, and their findings were fixed |
+| Claude Code (Claude Opus 5.6) | Writing code, tests and documentation from the brief and dataset, and debugging. Separate Claude agents reviewed the project against the rubric and for security, and their findings were fixed |
 | Gemini, through the Vercel AI SDK | The model behind Genie at run time |
+
+Decided by me: Gemini as the model provider, where the app is hosted, a plain interface without gradients or decoration, and an independent review and security check before launch.
