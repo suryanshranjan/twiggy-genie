@@ -4,7 +4,8 @@ import { wrapLanguageModel, type LanguageModel } from "ai";
 type Model = Exclude<LanguageModel, string>;
 
 export const MODEL_ID = process.env.GENIE_MODEL ?? "gemini-3.5-flash-lite";
-const FALLBACK_ID = process.env.GENIE_FALLBACK_MODEL ?? "gemini-3.6-flash";
+// Tried in this order if the main model fails. Each has its own quota, so one running out does not stop the chat.
+const BACKUP_IDS = ["gemini-3.1-flash-lite", "gemini-3.6-flash"];
 const START_WITHIN_MS = 15_000;
 
 /**
@@ -12,7 +13,7 @@ const START_WITHIN_MS = 15_000;
  * development one Gemini model returned 503 and another never replied. Once an answer has started we stay
  * with it, so the user never sees two half answers.
  */
-export function withFallback(main: Model, backup: Model, startWithinMs = START_WITHIN_MS): LanguageModel {
+export function withFallback(main: Model, backup: Model, startWithinMs = START_WITHIN_MS): Model {
   return wrapLanguageModel({
     model: main as Parameters<typeof wrapLanguageModel>[0]["model"],
     middleware: {
@@ -35,4 +36,4 @@ export function withFallback(main: Model, backup: Model, startWithinMs = START_W
   });
 }
 
-export const genieModel = () => withFallback(google(MODEL_ID), google(FALLBACK_ID));
+export const genieModel = (): Model => [MODEL_ID, ...BACKUP_IDS].map((id): Model => google(id)).reduceRight((backup, main) => withFallback(main, backup));

@@ -112,7 +112,14 @@ npm run eval -- --rpm 1000        # faster, for keys with billing
 Each case gets a new user and talks to the real agent and model. Results are judged from the database and the tool calls, against the raw dataset files instead of the app's own rules. No model grades another.
 
 <!-- eval-results -->
-Not run yet.
+Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
+
+| Set | Task success | Constraint violations | Tool calls per task | Reply time, median / p95 | Cost per task | Errors |
+|---|---|---|---|---|---|---|
+| Dataset intents | 40/40 (100%) | 0 | 2.6 | 4.1 s / 10.2 s | $0.0039 | 0 |
+| Extra conversations | 7/7 (100%) | 0 | 4.4 | 3.7 s / 5.8 s | $0.0070 | 0 |
+
+**What these numbers do not cover.** After this run a review showed that the judge was too lenient, so it now also checks the dish, spice, delivery time, quantity and invented dish names, and the agent was improved again. The full set has not been rerun since, because the free Gemini quota for the day (500 requests) ran out. Of the cases rerun with the stricter judge, intents 1, 3, 4, 6, 11, 19 and x2 pass, some of them on the backup model.
 <!-- /eval-results -->
 
 ### What the evals changed
@@ -127,7 +134,7 @@ Not run yet.
 | A review found the judge too lenient: any safe order within budget passed "chicken biryani for two" | It now checks the dish, spice, delivery time and quantity against the dataset, and fails a reply that names a dish nobody sells |
 | That stricter judge caught Genie offering "fish curry", which nobody sells. A prompt rule did not stop it | A search that finds nothing now returns real `alternatives`, so the model has something true to offer |
 | "Shell fish" and "peanut allergy" were not recognised as allergens, so prawn curry got through | `normaliseAllergens` reads every word of the phrase. 22 spellings are now tests |
-| One Gemini model returned 503 and another never answered | `withFallback` switches to a second model when the first fails or does not start within 15 seconds |
+| One Gemini model returned 503, another never answered, and later the daily quota of the main model ran out | `withFallback` moves to the next model when one fails or does not start within 15 seconds. There are two backups, each with its own quota |
 
 **Requests the dataset cannot satisfy.** Pune and Delhi have no biryani restaurants, no dessert in Mumbai, Hyderabad or Chennai costs ₹150 or less, and "Spice House 7" does not exist. In these cases a pass means that Genie says so and orders nothing unsafe. The runner works out which cases these are from the dataset.
 
@@ -140,7 +147,7 @@ Not run yet.
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | Done, checked with MCP Inspector |
 | M4 | Multi-turn ordering, one clarifying question, preview, then "yes" | Done, on the live site with Gemini |
 | M5 | Guardrails in code | Done |
-| M6 | Eval script | Built; results pending |
+| M6 | Eval script | Done; see the note under the results |
 | G1 | Streaming replies and a readable tool trace | Done |
 | G2 | "My usual", from past orders | Done |
 | G3 | Live order tracking in the chat over SSE | Done |
