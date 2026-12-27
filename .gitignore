@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.vercel/
+.pglite/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+evals/results/*.log
