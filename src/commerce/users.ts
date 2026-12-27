@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { getDb } from "@/db/client";
+import { getDb, type Queryable } from "@/db/client";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "./demo-accounts";
 import { CommerceError } from "./errors";
 import { CITIES, findCity, type Point } from "./places";
@@ -100,6 +100,10 @@ export async function userForToken(token: string | undefined | null, kind: keyof
     `SELECT ${columns} FROM tokens t JOIN users u ON u.id = t.user_id
      WHERE t.token_hash = $1 AND t.kind = $2 AND t.expires_at > now()`, [hashToken(token), kind]);
   return user ?? null;
+}
+
+export async function userById(id: string, db: Queryable): Promise<User | undefined> {
+  return (await db.query<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [id]))[0];
 }
 
 /** One personal MCP token at a time: a new one replaces the old, which is also how to revoke a leaked one. */

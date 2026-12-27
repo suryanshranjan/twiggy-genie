@@ -61,49 +61,49 @@ export function checkCart(user: User, cart: Cart) {
 }
 
 /** Changes the cart and then checks the result. If any rule fails, the transaction rolls back and the cart is untouched. */
-export async function addToCart(user: User, input: AddToCart) {
-  const db = await getDb();
-  return db.transaction(async (tx) => {
-    const dish = await getDish(input.dish_id, tx);
-    const restaurant = await getRestaurant(dish.restaurant_id, tx);
+export const addToCart = async (user: User, input: AddToCart) => (await getDb()).transaction((tx) => changeCart(user, input, tx));
 
-    await tx.query("INSERT INTO carts (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [user.id]);
-    await tx.query("SELECT 1 FROM carts WHERE user_id = $1 FOR UPDATE", [user.id]); // two calls at once take turns
-    const before = await readCart(user, tx);
+/** The same, inside a transaction that is already open. */
+export async function changeCart(user: User, input: AddToCart, tx: Queryable) {
+  const dish = await getDish(input.dish_id, tx);
+  const restaurant = await getRestaurant(dish.restaurant_id, tx);
 
-    const replaced = input.replaces_dish_id?.trim().toUpperCase();
-    const staying = before.lines.some((line) => line.id !== replaced);
-    if (before.restaurant && before.restaurant.id !== restaurant.id) {
-      if (staying && !input.replace_cart) {
-        throw new CommerceError("DIFFERENT_RESTAURANT",
-          `The cart has items from ${before.restaurant.name}. An order comes from one restaurant, so ordering from ${restaurant.name} means starting a new cart.`);
-      }
-      await clearCart(user.id, tx);
+  await tx.query("INSERT INTO carts (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [user.id]);
+  await tx.query("SELECT 1 FROM carts WHERE user_id = $1 FOR UPDATE", [user.id]); // two calls at once take turns
+  const before = await readCart(user, tx);
+
+  const replaced = input.replaces_dish_id?.trim().toUpperCase();
+  const staying = before.lines.some((line) => line.id !== replaced);
+  if (before.restaurant && before.restaurant.id !== restaurant.id) {
+    if (staying && !input.replace_cart) {
+      throw new CommerceError("DIFFERENT_RESTAURANT",
+        `The cart has items from ${before.restaurant.name}. An order comes from one restaurant, so ordering from ${restaurant.name} means starting a new cart.`);
     }
-    if (replaced) await removeLine(user.id, replaced, tx);
+    await clearCart(user.id, tx);
+  }
+  if (replaced) await removeLine(user.id, replaced, tx);
 
-    const current = before.lines.find((l) => l.id === dish.id)?.quantity ?? 0;
-    const quantity = input.mode === "set" ? input.quantity : current + input.quantity;
-    if (quantity > 50) throw new CommerceError("INVALID_INPUT", "At most 50 of one dish per order.");
-    if (quantity === 0) {
-      await removeLine(user.id, dish.id, tx);
-    } else {
-      await tx.query(
-        `INSERT INTO cart_items (user_id, dish_id, quantity) VALUES ($1, $2, $3)
-         ON CONFLICT (user_id, dish_id) DO UPDATE SET quantity = EXCLUDED.quantity`, [user.id, dish.id, quantity]);
-    }
+  const current = before.lines.find((l) => l.id === dish.id)?.quantity ?? 0;
+  const quantity = input.mode === "set" ? input.quantity : current + input.quantity;
+  if (quantity > 50) throw new CommerceError("INVALID_INPUT", "At most 50 of one dish per order.");
+  if (quantity === 0) {
+    await removeLine(user.id, dish.id, tx);
+  } else {
+    await tx.query(
+      `INSERT INTO cart_items (user_id, dish_id, quantity) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, dish_id) DO UPDATE SET quantity = EXCLUDED.quantity`, [user.id, dish.id, quantity]);
+  }
 
-    // Price and time limits belong to the old cart. What must not be in the food carries over.
-    const switched = before.restaurant && before.restaurant.id !== restaurant.id;
-    const kept = switched ? { diet: before.limits.diet, exclude_allergens: before.limits.exclude_allergens } : before.limits;
-    const limits = mergeLimits(kept, input.limits ?? {});
-    await tx.query("UPDATE carts SET restaurant_id = $2, limits = $3::jsonb WHERE user_id = $1", [user.id, restaurant.id, JSON.stringify(limits)]);
+  // Price and time limits belong to the old cart. What must not be in the food carries over.
+  const switched = before.restaurant && before.restaurant.id !== restaurant.id;
+  const kept = switched ? { diet: before.limits.diet, exclude_allergens: before.limits.exclude_allergens } : before.limits;
+  const limits = mergeLimits(kept, input.limits ?? {});
+  await tx.query("UPDATE carts SET restaurant_id = $2, limits = $3::jsonb WHERE user_id = $1", [user.id, restaurant.id, JSON.stringify(limits)]);
 
-    const after = await readCart(user, tx);
-    const onlyLess = !replaced && quantity < current; // taking food out is always allowed, even if the rest breaks a new rule
-    if (!onlyLess) checkCart(user, after);
-    return describeCart(user, after);
-  });
+  const after = await readCart(user, tx);
+  const onlyLess = !replaced && quantity < current; // taking food out is always allowed, even if the rest breaks a new rule
+  if (!onlyLess) checkCart(user, after);
+  return describeCart(user, after);
 }
 
 /** Safety limits only add up. For budget and time, the latest number the user gave wins. */
@@ -117,11 +117,15 @@ function mergeLimits(old: Limits, next: Limits): Limits {
   };
 }
 
-const removeLine = (userId: string, dishId: string, db: Queryable) =>
-  db.query("DELETE FROM cart_items WHERE user_id = $1 AND dish_id = $2", [userId, dishId.trim().toUpperCase()]);
+async function removeLine(userId: string, dishId: string, db: Queryable) {
+  const line = [userId, dishId.trim().toUpperCase()];
+  await db.query("DELETE FROM cart_items WHERE user_id = $1 AND dish_id = $2", line);
+  await db.query("DELETE FROM group_additions WHERE host_id = $1 AND dish_id = $2", line);
+}
 
 export async function clearCart(userId: string, db: Queryable) {
   await db.query("DELETE FROM cart_items WHERE user_id = $1", [userId]);
+  await db.query("DELETE FROM groups WHERE host_id = $1", [userId]); // a shared link ends with its cart
   await db.query("UPDATE carts SET restaurant_id = NULL, limits = '{}' WHERE user_id = $1", [userId]);
 }
 

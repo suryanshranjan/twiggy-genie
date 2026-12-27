@@ -12,6 +12,7 @@ const LIMITS = {
   loginPerEmail: { max: 20, seconds: HOUR },
   signUpPerAddress: { max: 30, seconds: HOUR },
   evalTokenPerAddress: { max: 120, seconds: 60 },
+  groupAddsPerUser: { max: 30, seconds: 60 },
   mcpCallsPerUser: { max: 300, seconds: 60 },
 } as const;
 

@@ -141,6 +141,12 @@ pre { font: 0.78rem/1.5 var(--mono), monospace; background: var(--paper); border
 .cart h2 { font-size: 1.1rem; margin-bottom: 0.8rem; }
 .cart-toggle { display: none; }
 #cart-body > .primary { margin-top: 0.9rem; width: 100%; }
+.group { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+section.group { border-top: 1px solid var(--line); margin-top: 1.25rem; padding-top: 1rem; }
+.group h3 { font-size: 1rem; }
+.group ul { list-style: none; padding: 0; font-size: 0.95rem; }
+.share { display: flex; gap: 0.5rem; }
+.share input { flex: 1; min-width: 0; }
 .cart .problem { margin-top: 0.6rem; }
 
 .tracker ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.3rem; }

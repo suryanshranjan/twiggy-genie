@@ -6,6 +6,7 @@ import type { placeOrder, previewOrder } from "@/commerce/orders";
 import { api } from "@/lib/client";
 import { Bill } from "./bill";
 import { useCart } from "./cart-context";
+import { GroupShare } from "./group-share";
 
 type Preview = Awaited<ReturnType<typeof previewOrder>>;
 type Placed = Awaited<ReturnType<typeof placeOrder>>;
@@ -60,6 +61,7 @@ export function CartPanel() {
             <button disabled={busy} onClick={() => setQuestion(undefined)}>Not yet</button>
           </div>
         ) : <button className="primary" disabled={busy} onClick={review}>Check out</button>)}
+        <GroupShare />
       </div>
     </>
   );

@@ -64,6 +64,21 @@ CREATE TABLE IF NOT EXISTS cart_items (
   PRIMARY KEY (user_id, dish_id)
 );
 
+-- A cart that is shared with friends. It ends with the cart, after a day, or when the host closes it.
+CREATE TABLE IF NOT EXISTS groups (
+  host_id    uuid PRIMARY KEY REFERENCES carts(user_id) ON DELETE CASCADE,
+  code       text NOT NULL UNIQUE,          -- the secret part of the link
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_additions (
+  host_id    uuid NOT NULL REFERENCES groups(host_id) ON DELETE CASCADE,
+  dish_id    text NOT NULL REFERENCES dishes(id),
+  guest_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  guest_name text NOT NULL,
+  quantity   int  NOT NULL,
+  PRIMARY KEY (host_id, dish_id, guest_id)
+);
+
 CREATE TABLE IF NOT EXISTS confirmations (
   id          text PRIMARY KEY,
   user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

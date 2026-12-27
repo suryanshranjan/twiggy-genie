@@ -62,12 +62,15 @@ erDiagram
   carts ||--o{ cart_items : contains
   restaurants ||--o{ dishes : serves
   dishes ||--o{ cart_items : "is in"
+  carts ||--o| groups : "is shared as"
+  groups ||--o{ group_additions : "who added what"
   confirmations ||--o| orders : "becomes"
   orders ||--o{ order_items : contains
 ```
 
 - `tokens` holds SHA-256 hashes only. Passwords are hashed with scrypt and a salt for each user.
 - `carts` has one row per user, one restaurant, and the limits for this order.
+- `groups` holds the secret code of a shared link. It is deleted with the cart, so the link ends when the host orders. `group_additions` only records who added what; the cart itself stays the one truth.
 - `confirmations` stores a *fingerprint*: the restaurant, dishes, quantities, prices, total and address the user saw.
 - `orders.confirmation_id` is unique, so one confirmation can never become two orders.
 - `order_items` copies names and prices, so old orders stay correct when a menu changes.
@@ -85,6 +88,7 @@ erDiagram
 | Instructions hidden in restaurant descriptions | Descriptions are never selected from the database, so no model sees them. No tool can change the address or skip confirmation | `commerce/catalog.ts` |
 | Reading another user's data | No tool takes a user id. The user comes from the token | `mcp/server.ts` |
 | An allergen typed in an unusual way ("shell fish", "peanut allergy") | Every word is looked up. A known one becomes a label; an unknown one is kept and matched against dish names, and the user is warned | `normaliseAllergens` |
+| A friend with the group link doing more than adding food | A guest can only add. The dish must be safe for the guest and pass every rule of the host's cart. A dish added after the preview makes the host's confirmation invalid | `commerce/groups.ts` |
 | Double click or retry | A row lock, a one-time confirmation and the unique constraint | `placeOrder` |
 
 ## Security
@@ -127,8 +131,9 @@ This choice is the model's. It is a matter of taste rather than safety, so it is
 | Strict "yes" detection | Asking the model | "Yes but make it two" never orders. Sometimes the user has to repeat a plain yes |
 | Dishes filtered in JavaScript after a query by city | All in SQL | Keeps the safety rules in one function. Fine for 500 dishes per city; at 50,000, diet and allergens should move into SQL too |
 | A fast, small model with three backups | One larger model | Faster and cheaper replies (measured in the README), and an overloaded model does not take the app down. The rules are in code, so a smaller model is not a safety risk |
+| A guest adds to the host's cart | A cart for each guest, merged later | One cart means one set of rules, one bill and one confirmation. Guests cannot undo a dish themselves; they ask the host |
 | Bearer tokens created by us | OAuth | Enough for the brief and for Cursor. Claude's own connector screen would need OAuth |
 
 ## What I would do next
 
-OAuth for MCP clients, email verification, group orders, and evals in CI.
+OAuth for MCP clients, email verification, splitting a group bill, and evals in CI.
