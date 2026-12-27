@@ -76,7 +76,7 @@ export async function addToCart(user: User, input: AddToCart) {
     if (before.restaurant && before.restaurant.id !== restaurant.id) {
       if (staying && !input.replace_cart) {
         throw new CommerceError("DIFFERENT_RESTAURANT",
-          `The cart has items from ${before.restaurant.name}. An order comes from one restaurant; use replace_cart to start over with ${restaurant.name}.`);
+          `The cart has items from ${before.restaurant.name}. An order comes from one restaurant, so ordering from ${restaurant.name} means starting a new cart.`);
       }
       await clearCart(user.id, tx);
     }
@@ -100,8 +100,9 @@ export async function addToCart(user: User, input: AddToCart) {
     await tx.query("UPDATE carts SET restaurant_id = $2, limits = $3::jsonb WHERE user_id = $1", [user.id, restaurant.id, JSON.stringify(limits)]);
 
     const after = await readCart(user, tx);
-    if (quantity > 0) checkCart(user, after); // removing a dish is always allowed
-    return describeCart(after);
+    const onlyLess = !replaced && quantity < current; // taking food out is always allowed, even if the rest breaks a new rule
+    if (!onlyLess) checkCart(user, after);
+    return describeCart(user, after);
   });
 }
 
@@ -124,9 +125,24 @@ export async function clearCart(userId: string, db: Queryable) {
   await db.query("UPDATE carts SET restaurant_id = NULL, limits = '{}' WHERE user_id = $1", [userId]);
 }
 
-export const viewCart = async (user: User) => describeCart(await readCart(user, await getDb()));
+export const viewCart = async (user: User) => describeCart(user, await readCart(user, await getDb()));
 
-export const describeCart = (cart: Cart) => ({
+/** Why this cart cannot be ordered as it is, for example because the user added an allergen to their profile since. */
+function problemWith(user: User, cart: Cart): string[] {
+  try {
+    if (cart.lines.length > 0) checkCart(user, cart);
+    return [];
+  } catch (error) {
+    if (error instanceof CommerceError) return [error.message];
+    throw error;
+  }
+}
+
+/** For a new conversation: the price and time limits of the old one end. What must stay out of the food does not. */
+export const forgetOrderLimits = async (userId: string) =>
+  (await getDb()).query("UPDATE carts SET limits = limits - 'max_total' - 'max_eta_minutes' WHERE user_id = $1", [userId]);
+
+export const describeCart = (user: User, cart: Cart) => ({
   restaurant: cart.restaurant && { restaurant_id: cart.restaurant.id, name: cart.restaurant.name },
   items: cart.lines.map((l) => ({
     dish_id: l.id, name: l.name, veg_type: l.veg_type, spice_level: l.spice_level, allergens: l.allergens,
@@ -134,5 +150,5 @@ export const describeCart = (cart: Cart) => ({
   })),
   total: cart.total,
   eta_minutes: cart.eta_minutes,
-  warnings: allergenWarnings(cart.rules),
+  warnings: [...problemWith(user, cart), ...allergenWarnings(cart.rules)],
 });

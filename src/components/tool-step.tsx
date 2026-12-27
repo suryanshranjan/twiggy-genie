@@ -1,5 +1,4 @@
 import type { DynamicToolUIPart } from "ai";
-import type { Order } from "@/commerce/orders";
 import { Bill, type CartView } from "./bill";
 import { OrderTracker } from "./order-tracker";
 
@@ -32,30 +31,36 @@ function summarise(tool: string, input: Data, output: Data | undefined): string 
 }
 
 /** A tool call in the chat: a line anyone can read, with the raw call one click away. */
-export function ToolStep({ part, latest, onAnswer }: { part: DynamicToolUIPart; latest: boolean; onAnswer: (text: string) => void }) {
+export function ToolStep({ part }: { part: DynamicToolUIPart }) {
   const input = (part.input ?? {}) as Data;
   const output = part.state === "output-available" ? (part.output as Data) : undefined;
   const failed = part.state === "output-error" || Boolean(output?.error);
-  const ok = output && !output.error;
   return (
-    <>
-      <details className={`step ${failed ? "failed" : output ? "done" : "running"}`}>
-        <summary>{part.state === "output-error" ? "This step failed" : summarise(part.toolName, input, output)}</summary>
-        <pre>{part.toolName}({JSON.stringify(input, null, 2)}){output && `\n→ ${JSON.stringify(output, null, 2).slice(0, 4000)}`}</pre>
-      </details>
-      {ok && part.toolName === "preview_order" && (
-        <Bill cart={output as CartView} address={output.delivery_address}>
-          {output.needs_second_confirmation && <p className="note">{output.second_confirmation_reasons.join(" ")} You will be asked twice.</p>}
-          {latest && <Answer onAnswer={onAnswer} />}
-        </Bill>
-      )}
-      {ok && part.toolName === "place_order" && output.status === "NEEDS_SECOND_CONFIRMATION" && latest && (
-        <div className="bill"><p className="total"><span>Still want this?</span><span>₹{output.total}</span></p><Answer onAnswer={onAnswer} /></div>
-      )}
-      {ok && part.toolName === "place_order" && output.status === "PLACED" && <OrderTracker orderId={output.order_id} />}
-      {ok && part.toolName === "track_order" && <OrderTracker orderId={(output as Order).order_id} />}
-    </>
+    <details className={`step ${failed ? "failed" : output ? "done" : "running"}`}>
+      <summary>{part.state === "output-error" ? "This step failed" : summarise(part.toolName, input, output)}</summary>
+      <pre>{part.toolName}({JSON.stringify(input, null, 2)}){output && `\n→ ${JSON.stringify(output, null, 2).slice(0, 4000)}`}</pre>
+    </details>
   );
+}
+
+/** What the reply led to: a bill to confirm, or an order to follow. Only the last one counts, because it replaces those before it. */
+export function Outcome({ parts, latest, onAnswer }: { parts: DynamicToolUIPart[]; latest: boolean; onAnswer: (text: string) => void }) {
+  const last = parts.findLast((p) => ["preview_order", "place_order", "track_order"].includes(p.toolName) &&
+    p.state === "output-available" && !(p.output as Data).error);
+  if (!last) return null;
+  const output = last.output as Data;
+  if (last.toolName === "preview_order") {
+    return (
+      <Bill cart={output as CartView} address={output.delivery_address}>
+        {output.needs_second_confirmation && <p className="note">{output.second_confirmation_reasons.join(" ")} You will be asked twice.</p>}
+        {latest && <Answer onAnswer={onAnswer} />}
+      </Bill>
+    );
+  }
+  if (output.status === "NEEDS_SECOND_CONFIRMATION") {
+    return latest && <div className="bill"><p className="total"><span>Still want this?</span><span>₹{output.total}</span></p><Answer onAnswer={onAnswer} /></div>;
+  }
+  return <OrderTracker orderId={output.order_id} />;
 }
 
 const Answer = ({ onAnswer }: { onAnswer: (text: string) => void }) => (

@@ -31,7 +31,7 @@ export async function replyTo(user: User, chatId: string, text: string, { model 
   const confirmedId = isClearYes(text) ? chat.pending : null;
   const [cart, pastOrders, cuisines, connection] = await Promise.all([
     viewCart(user), listOrders(user, 5), cuisinesIn(user.city),
-    connectTools(user, readLimits(currentOrderTexts(messages)), readSwappedOut(text), confirmedId),
+    connectTools(user, readLimits(...currentOrder(messages)), readSwappedOut(text), confirmedId),
   ]);
   const { tools, calls, close } = connection;
   const language = replyLanguage(messages.filter((m) => m.role === "user").map(textOf));
@@ -72,12 +72,14 @@ export async function replyTo(user: User, chatId: string, text: string, { model 
 
 const textOf = (message: UIMessage) => message.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
 
-/** What the user said since their last completed order. "Under 300" should not carry over to the next meal. */
-function currentOrderTexts(messages: UIMessage[]): string[] {
+/** What the user said since their last completed order, and what Genie said before each message. "Under 300" should not carry over to the next meal. */
+function currentOrder(messages: UIMessage[]): [said: string[], repliesBefore: string[]] {
   const lastOrder = messages.findLastIndex((m) =>
     m.parts.some((p) => p.type === "dynamic-tool" && p.toolName === "place_order" && p.state === "output-available" &&
       (p.output as { status?: string }).status === "PLACED"));
-  return messages.slice(lastOrder + 1).filter((m) => m.role === "user").map(textOf);
+  const rest = messages.slice(lastOrder + 1);
+  const said = rest.flatMap((m, i) => (m.role === "user" ? [{ text: textOf(m), before: rest[i - 1]?.role === "assistant" ? textOf(rest[i - 1]) : "" }] : []));
+  return [said.map((s) => s.text), said.map((s) => s.before)];
 }
 
 /** The last messages, starting from one of the user's, which is what model APIs expect. */

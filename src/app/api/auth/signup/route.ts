@@ -4,7 +4,8 @@ import { profileSchema, route, startSession } from "@/lib/http";
 import { addressOf, limit } from "@/lib/rate-limit";
 
 const body = z.object({
-  email: z.email().max(200), name: z.string().trim().min(1).max(80), password: z.string().min(8).max(200), profile: profileSchema,
+  email: z.email("Enter a valid email address.").max(200), name: z.string().trim().min(1, "Enter your name.").max(80),
+  password: z.string().min(8, "Use at least 8 characters for the password.").max(200), profile: profileSchema,
 });
 
 export const POST = (request: Request) => route(async () => {

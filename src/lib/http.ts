@@ -46,6 +46,10 @@ export async function startSession(userId: string) {
 
 const HTTP_STATUS: Partial<Record<ErrorCode, number>> = { NOT_FOUND: 404, INVALID_INPUT: 400, TOO_MANY_REQUESTS: 429 };
 
+/** One plain sentence per problem. Messages we wrote ourselves stand alone; zod's own need the field name. */
+const explain = (error: z.ZodError) => error.issues.map((i) =>
+  /^(Invalid|Too|Unrecognized)/.test(i.message) && i.path.length ? `${i.path.join(".")}: ${i.message}.` : i.message).join(" ");
+
 /** Runs a route and turns the errors we expect into clear JSON responses. */
 export async function route(work: () => Promise<object>): Promise<Response> {
   try {
@@ -54,7 +58,7 @@ export async function route(work: () => Promise<object>): Promise<Response> {
   } catch (error) {
     if (error instanceof NotSignedIn) return Response.json({ error: "NOT_SIGNED_IN", message: "Please log in." }, { status: 401 });
     if (error instanceof CommerceError) return Response.json({ error: error.code, message: error.message }, { status: HTTP_STATUS[error.code] ?? 409 });
-    if (error instanceof z.ZodError) return Response.json({ error: "INVALID_INPUT", message: z.prettifyError(error) }, { status: 400 });
+    if (error instanceof z.ZodError) return Response.json({ error: "INVALID_INPUT", message: explain(error) }, { status: 400 });
     if (error instanceof SyntaxError) return Response.json({ error: "INVALID_INPUT", message: "The body must be valid JSON." }, { status: 400 });
     console.error(error);
     return Response.json({ error: "INTERNAL", message: "Something went wrong. Please try again." }, { status: 500 });

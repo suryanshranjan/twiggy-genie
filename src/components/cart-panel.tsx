@@ -18,6 +18,7 @@ export function CartPanel() {
   const [question, setQuestion] = useState<Question>();
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false); // on a phone
   useEffect(() => setQuestion(undefined), [cart]); // a changed cart needs a new preview
 
   async function attempt(work: () => Promise<void>) {
@@ -40,20 +41,26 @@ export function CartPanel() {
     router.refresh();
   });
 
-  if (!cart) return null;
+  if (!cart) return <p className="note">Loading your cart…</p>;
   const full = cart.items.length > 0;
   return (
-    <details ref={(el) => { if (el && matchMedia("(min-width: 60.01rem)").matches) el.open = true; }}>
-      <summary>Your cart{full && <span>₹{cart.total}</span>}</summary>
-      <Bill cart={cart} busy={busy} onQuantity={(dish_id, quantity) => attempt(() => change({ dish_id, quantity, mode: "set" }))} />
-      {problem && <p className="problem" role="alert">{problem}</p>}
-      {full && (question ? (
-        <div className="checkout" role="group" aria-label="Confirm the order">
-          <p>{question.text}</p>
-          <button className="primary" disabled={busy} onClick={() => confirm(question)}>Place order, ₹{question.total}</button>
-          <button disabled={busy} onClick={() => setQuestion(undefined)}>Not yet</button>
-        </div>
-      ) : <button className="primary" disabled={busy} onClick={review}>Check out</button>)}
-    </details>
+    <>
+      <h2>Your cart</h2>
+      {/* On a phone the cart is folded into this one line. On a wide screen it is always open and the line is hidden. */}
+      <button className="cart-toggle" aria-expanded={open} aria-controls="cart-body" onClick={() => setOpen(!open)}>
+        <span>Your cart</span><span>{full ? `₹${cart.total}` : "Empty"}</span>
+      </button>
+      <div id="cart-body" className={open ? "open" : ""}>
+        <Bill cart={cart} busy={busy} onQuantity={(dish_id, quantity) => attempt(() => change({ dish_id, quantity, mode: "set" }))} />
+        {problem && <p className="problem" role="alert">{problem}</p>}
+        {full && (question ? (
+          <div className="checkout" role="group" aria-label="Confirm the order">
+            <p>{question.text}</p>
+            <button className="primary" disabled={busy} onClick={() => confirm(question)}>Place order, ₹{question.total}</button>
+            <button disabled={busy} onClick={() => setQuestion(undefined)}>Not yet</button>
+          </div>
+        ) : <button className="primary" disabled={busy} onClick={review}>Check out</button>)}
+      </div>
+    </>
   );
 }

@@ -28,6 +28,12 @@ test.each([
   ["gluten-free", "gluten"], ["wheat gluten", "gluten"], ["soy sauce", "soy"], ["soybeans", "soy"], ["egg whites", "egg"],
 ])("%s is understood as %s", (typed, label) => expect(normaliseAllergens([typed])).toEqual([label]));
 
+test("no allergen in a mixed phrase is lost", () => {
+  expect(normaliseAllergens(["peanut sesame"])).toEqual(["peanut", "sesame"]);
+  expect(normaliseAllergens(["nut peanut"])).toEqual(["peanut", "tree_nut"]);
+  expect(normaliseAllergens(["prawn crab egg"])).toEqual(["egg", "shellfish"]);
+});
+
 test("one text can hold several allergens, and unknown ones are kept", () => {
   expect(normaliseAllergens(["peanuts, shell fish and mustard"])).toEqual(["mustard", "peanut", "shellfish"]);
   expect(normaliseAllergens(["coconut"])).toEqual(["coconut"]);

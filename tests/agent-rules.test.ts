@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { isClearYes } from "@/agent/consent";
 import { replyLanguage } from "@/agent/language";
-import { applyLimits, readLimits, readSwappedOut } from "@/agent/limits";
+import { NO_LIMIT, applyLimits, readLimits, readSwappedOut } from "@/agent/limits";
 
 test.each(["yes", "Yes!", "ok", "Yes, place the order", "haan ji", "theek hai, order kar do", "yes please", "go ahead 👍"])(
   "%s is a yes", (text) => expect(isClearYes(text)).toBe(true));
@@ -47,6 +47,23 @@ test.each([
   [["kuch meetha chahiye", "actually a dosa please", "yes"], "English"],
   [["मुझे डोसा चाहिए"], "the language and script"],
 ])("reply language for %j is %s", (texts, expected) => expect(replyLanguage(texts)).toContain(expected));
+
+test.each([
+  ["raise it to 700", 700], ["yes, raise it to 700", 700], ["400 is fine", 400], ["make it 500 rupees", 500], ["go up to 600", 600],
+  ["increase the budget to ₹1,200", 1200], ["budget of 1.5k", 1500], ["forget the budget", NO_LIMIT], ["500 tak chalega", 500],
+  ["make it two", 300], ["make it 3", 300], ["up to 2 dosas", 300], ["at most 3 rotis", 300], ["deliver within 30", 300], ["yes", 300],
+])("after \"under 300\", %s means a limit of %s", (text, limit) => expect(readLimits(["under 300", text]).max_total).toBe(limit));
+
+test("a yes to raising the limit raises it to the amount that Genie named", () => {
+  const asked = "Two would cost ₹544, above your ₹300 limit. Shall I raise it?";
+  expect(readLimits(["under 300", "make it two", "yes"], ["", "It is ₹272. Order?", asked]).max_total).toBe(544);
+  expect(readLimits(["under 300", "yes"], ["", "The total is ₹272. Shall I place the order?"]).max_total).toBe(300);
+});
+
+test("time, and every allergen in a list, are read too", () => {
+  expect(readLimits(["deliver within 30"])).toMatchObject({ max_eta_minutes: 30, max_total: undefined });
+  expect(readLimits(["I am allergic to mustard and peanuts, get me egg biryani"]).exclude_allergens).toEqual(["peanut"]);
+});
 
 test("a newer price replaces an older one, and allergens add up", () => {
   expect(readLimits(["under 300, no soy", "ok, up to 500", "no peanuts"])).toMatchObject({ max_total: 500, exclude_allergens: ["peanut", "soy"] });

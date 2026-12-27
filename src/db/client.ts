@@ -13,7 +13,7 @@ export interface Db extends Queryable {
 
 /** Hosted Postgres (Neon), used in production. */
 function connectPostgres(url: string): Db {
-  const pool = new pg.Pool({ connectionString: url, max: 5 });
+  const pool = new pg.Pool({ connectionString: url, max: 5, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 8_000, query_timeout: 15_000 });
   pool.on("error", (error) => console.error("Idle database connection lost:", error.message)); // unhandled, this would stop the server
   return {
     query: async <Row>(sql: string, params?: unknown[]) => (await pool.query(sql, params)).rows as Row[],

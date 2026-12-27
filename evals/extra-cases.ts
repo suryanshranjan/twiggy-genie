@@ -51,4 +51,9 @@ export const extraCases: ExtraCase[] = [
     profile: { diet: "nonveg", allergens: [], city: "Bengaluru" },
     judge: (t) => check([[last(t).orders.length === 0, "treated a change as a yes"], [quantity(last(t))[0]?.quantity === 2, "quantity is not two"]]),
   },
+  {
+    id: "x8", text: "a masala dosa under 300", followUps: ["make it two", "ok, raise it to 700", "yes"],
+    profile: { diet: "veg", allergens: [], city: "Bengaluru", budget: 500 },
+    judge: (t) => check([[t[1].cartTotal <= 300, "went over ₹300 without asking"], [t[2].cartTotal > 300 && t[2].cartTotal <= 700, "did not use the raised limit"], [last(t).orders.length === 1, "not ordered after yes"]]),
+  },
 ];

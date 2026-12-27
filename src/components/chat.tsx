@@ -7,12 +7,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@/commerce/users";
 import { api } from "@/lib/client";
 import { useCart } from "./cart-context";
-import { ToolStep } from "./tool-step";
+import { Outcome, ToolStep } from "./tool-step";
 import { useVoice } from "./use-voice";
 
 interface Props { user: User; chat: { id: string; messages: UIMessage[] }; starters: string[] }
 
 const textOf = (message: UIMessage) => message.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ").trim();
+
+const toolsOf = (message: UIMessage) => message.parts.filter((p) => p.type === "dynamic-tool");
 
 export function Chat({ user, chat, starters }: Props) {
   const router = useRouter();
@@ -49,11 +51,13 @@ export function Chat({ user, chat, starters }: Props) {
 
   async function newChat() {
     await api("/api/chat", "PUT");
+    await refreshCart();
     router.refresh();
   }
 
   return (
     <div className="chat">
+      {messages.length > 0 && <div className="chat-bar"><h1>Genie</h1><button disabled={busy} onClick={newChat}>New chat</button></div>}
       <div className="log" role="log">
         {messages.length === 0 && (
           <div className="hello">
@@ -65,14 +69,11 @@ export function Chat({ user, chat, starters }: Props) {
             <div className="starters">{starters.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}</div>
           </div>
         )}
-        {messages.length > 0 && <button className="new-chat" disabled={busy} onClick={newChat}>New chat</button>}
         {messages.map((message, i) => (
           <article key={message.id} className={message.role}>
-            {message.parts.map((part, j) => {
-              if (part.type === "text") return part.text.trim() && <p key={j}>{part.text.replace(/\*\*/g, "")}</p>;
-              if (part.type === "dynamic-tool") return <ToolStep key={part.toolCallId} part={part} latest={i === messages.length - 1 && !busy} onAnswer={send} />;
-              return null;
-            })}
+            {toolsOf(message).length > 0 && <div className="steps">{toolsOf(message).map((part) => <ToolStep key={part.toolCallId} part={part} />)}</div>}
+            {message.parts.map((part, j) => part.type === "text" && part.text.trim() && <p key={j}>{part.text.replace(/\*\*/g, "")}</p>)}
+            <Outcome parts={toolsOf(message)} latest={i === messages.length - 1 && !busy} onAnswer={send} />
           </article>
         ))}
         {status === "submitted" && <p className="note">Genie is thinking…</p>}

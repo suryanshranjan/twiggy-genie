@@ -95,7 +95,7 @@ It uses the session cookie from logging in: `POST /api/auth/signup`, `/api/auth/
 ## Tests
 
 ```bash
-npm test            # 123 tests, a few seconds, no API key needed
+npm test            # 143 tests, a few seconds, no API key needed
 npm run typecheck
 ```
 
@@ -104,7 +104,7 @@ They cover the diet and allergen rules, carts, the order lifecycle, every way a 
 ## Evals
 
 ```bash
-npm run eval                      # 40 dataset intents and 7 extra conversations
+npm run eval                      # 40 dataset intents and 8 extra conversations
 npm run eval -- --only 1,5,x3     # some of them
 npm run eval -- --rpm 1000        # faster, for keys with billing
 ```
@@ -119,7 +119,7 @@ Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
 | Dataset intents | 40/40 (100%) | 0 | 2.6 | 4.1 s / 10.2 s | $0.0039 | 0 |
 | Extra conversations | 7/7 (100%) | 0 | 4.4 | 3.7 s / 5.8 s | $0.0070 | 0 |
 
-**What these numbers do not cover.** After this run a review showed that the judge was too lenient, so it now also checks the dish, spice, delivery time, quantity and invented dish names, and the agent was improved again. The full set has not been rerun since, because the free Gemini quota for the day (500 requests) ran out. Of the cases rerun with the stricter judge, intents 1, 3, 4, 6, 11, 19 and x2 pass, some of them on the backup model.
+**What these numbers do not cover.** After this run a review showed that the judge was too lenient, so it now also checks the dish, spice, delivery time, quantity and invented dish names, and the agent was improved again. The full set has not been rerun since, because the free Gemini quota for the day (500 requests) ran out. Of the cases rerun with the stricter judge, intents 1, 3, 4, 6, 11, 19, x1, x2 and the new x8 pass, some of them on the backup model.
 <!-- /eval-results -->
 
 ### What the evals changed
@@ -134,6 +134,7 @@ Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
 | A review found the judge too lenient: any safe order within budget passed "chicken biryani for two" | It now checks the dish, spice, delivery time and quantity against the dataset, and fails a reply that names a dish nobody sells |
 | That stricter judge caught Genie offering "fish curry", which nobody sells. A prompt rule did not stop it | A search that finds nothing now returns real `alternatives`, so the model has something true to offer |
 | "Shell fish" and "peanut allergy" were not recognised as allergens, so prawn curry got through | `normaliseAllergens` reads every word of the phrase. 22 spellings are now tests |
+| "Under ₹300", then "make it two", then "raise it to 700" was still refused at ₹300, and Genie made up a reason. No eval raised a limit; a reviewer found it | `readLimits` understands a raise, "forget the budget" and a yes to "shall I raise it?". It is now conversation x8 |
 | One Gemini model returned 503, another never answered, and later the daily quota of the main model ran out | `withFallback` moves to the next model when one fails or does not start within 15 seconds. There are three backups, each with its own quota, and if all are used up the chat says so |
 
 **Requests the dataset cannot satisfy.** Pune and Delhi have no biryani restaurants, no dessert in Mumbai, Hyderabad or Chennai costs ₹150 or less, and "Spice House 7" does not exist. In these cases a pass means that Genie says so and orders nothing unsafe. The runner works out which cases these are from the dataset.
@@ -161,7 +162,6 @@ Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
 - **`is_open` decides whether a restaurant takes orders.** `open_hours` is shown but not enforced, as the dataset README says.
 - **A demo order is delivered in four minutes**, not in its real ETA, so the whole lifecycle can be watched.
 - **Unlabelled allergens** (fish, sesame) cannot be checked in the data. Genie blocks dishes with the word in their name and tells the user to check with the restaurant.
-
 - **Going over the usual budget is a warning, not a second question.** The brief asks for the second question above ₹2,000. A limit given for this order ("under ₹300") is enforced.
 
 ## AI usage log

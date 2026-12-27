@@ -29,7 +29,7 @@ export async function previewOrder(user: User) {
   const cart = await readCart(user, db);
   checkCart(user, cart);
   const reasons = reasonsToAskAgain(cart.total);
-  const bill = describeCart(cart);
+  const bill = describeCart(user, cart);
   // The usual budget is a habit, not a limit for this order, so going over it is pointed out and not refused.
   if (user.budget && cart.total > user.budget) bill.warnings.push(`The total of ₹${cart.total} is above your usual budget of ₹${user.budget}.`);
   return {

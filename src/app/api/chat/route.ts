@@ -1,5 +1,6 @@
 import { createUIMessageStreamResponse } from "ai";
 import { z } from "zod";
+import { forgetOrderLimits } from "@/commerce/cart";
 import { latestChat, startChat } from "@/agent/chats";
 import { replyTo } from "@/agent/genie";
 import { weatherAt } from "@/lib/weather";
@@ -10,7 +11,12 @@ export const maxDuration = 120;
 const body = z.object({ chatId: z.uuid(), text: z.string().trim().min(1).max(1000) });
 
 export const GET = () => route(async () => latestChat((await requireUser()).id));
-export const PUT = () => route(async () => startChat((await requireUser()).id)); // "New chat"
+// "New chat"
+export const PUT = () => route(async () => {
+  const { id } = await requireUser();
+  await forgetOrderLimits(id);
+  return startChat(id);
+});
 
 // The browser sends only the new text. History and any pending confirmation come from the database,
 // so a tampered client cannot invent an earlier message or a "yes".

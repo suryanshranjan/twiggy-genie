@@ -39,7 +39,8 @@ export const ALLERGEN_WORDS: Record<string, string[]> = {
 };
 /** Words around an allergen that say nothing about which one it is, as in "severe peanut allergy" or "none". */
 const NOISE = new Set(["allergy", "allergie", "allergic", "allergen", "intolerance", "intolerant", "free", "product", "no", "any", "all", "to", "severe",
-  "mild", "none", "nil", "na", "n", "a", "i", "am", "have"]);
+  "mild", "none", "nil", "na", "n", "a", "i", "am", "have",
+  "sauce", "white", "yolk", "powder", "flour", "oil", "item", "based", "containing", "the", "of", "like", "such", "as", "in", "with", "my", "is"]);
 
 const singular = (word: string) => (word.length > 3 ? word.replace(/(?<=nut|fish)es$|(?<!s)s$/, "") : word);
 
@@ -55,17 +56,21 @@ export function normaliseAllergens(phrases: string[]): string[] {
 function labelsIn(part: string): string[] {
   const words = part.split(" ").filter(Boolean).map(singular).filter((w) => !NOISE.has(w));
   const labels: string[] = [];
-  let onlyNut = false;
+  let unknown: string[] = [];
+  let afterNut = false; // in "cashew nut" the second word adds nothing
+  const keepUnknown = () => { if (unknown.length) labels.push(unknown.join("_")); unknown = []; };
   for (let i = 0; i < words.length; i++) {
-    const pair = `${words[i]} ${words[i + 1]}`;
-    if (ALLERGEN_WORDS[pair]) { labels.push(...ALLERGEN_WORDS[pair]); i++; }
-    else if (words[i] === "nut") onlyNut = true; // "cashew nut" is a cashew, but "nut" alone could be either kind
-    else if (TRACKED_ALLERGENS.includes(words[i])) labels.push(words[i]);
-    else labels.push(...(ALLERGEN_WORDS[words[i]] ?? []));
+    const pair = ALLERGEN_WORDS[`${words[i]} ${words[i + 1]}`];
+    const known = pair ?? (TRACKED_ALLERGENS.includes(words[i]) ? [words[i]] : ALLERGEN_WORDS[words[i]]);
+    if (!known) { unknown.push(words[i]); afterNut = false; continue; }
+    if (words[i] === "nut") unknown = []; // "brazil nut" is a nut we have no name for
+    keepUnknown();
+    if (!(words[i] === "nut" && afterNut)) labels.push(...known);
+    afterNut = known.includes("tree_nut") || known.includes("peanut");
+    if (pair) i++;
   }
-  if (labels.length > 0) return labels;
-  if (onlyNut) return ALLERGEN_WORDS.nut;
-  return words.length > 0 ? [words.join("_")] : [];
+  keepUnknown();
+  return labels;
 }
 
 /** Allergens the restaurants give us no data about. We must say so instead of implying a dish is safe. */

@@ -28,7 +28,7 @@ flowchart LR
   C --> D
 ```
 
-Every path to the database goes through `src/commerce`. The web app, Genie and outside assistants cannot get different rules, because there is only one set.
+Every search, cart and order goes through `src/commerce`. The web app, Genie and outside assistants cannot get different rules, because there is only one set.
 
 ## One order, start to finish
 
@@ -84,7 +84,7 @@ erDiagram
 | "Under ₹300" forgotten by the model | Code reads limits from the user's words and adds them to the tool calls | `agent/limits.ts` |
 | Instructions hidden in restaurant descriptions | Descriptions are never selected from the database, so no model sees them. No tool can change the address or skip confirmation | `commerce/catalog.ts` |
 | Reading another user's data | No tool takes a user id. The user comes from the token | `mcp/server.ts` |
-| An allergen typed in an unusual way ("shell fish", "peanut allergy") | Every word is matched to a label. An unknown word is matched against dish names, and the user is warned | `normaliseAllergens` |
+| An allergen typed in an unusual way ("shell fish", "peanut allergy") | Every word is looked up. A known one becomes a label; an unknown one is kept and matched against dish names, and the user is warned | `normaliseAllergens` |
 | Double click or retry | A row lock, a one-time confirmation and the unique constraint | `placeOrder` |
 
 ## Security
@@ -126,7 +126,7 @@ This choice is the model's. It is a matter of taste rather than safety, so it is
 | Limits read with regular expressions | Asking the model | Predictable and testable. It misses unusual phrasing, where the model can still pass the limit itself |
 | Strict "yes" detection | Asking the model | "Yes but make it two" never orders. Sometimes the user has to repeat a plain yes |
 | Dishes filtered in JavaScript after a query by city | All in SQL | Keeps the safety rules in one function. Fine for 500 dishes per city; at 50,000, diet and allergens should move into SQL too |
-| A fast, small model with a larger backup | One larger model | Faster and cheaper replies (measured in the README), and an overloaded model does not take the app down. The rules are in code, so a smaller model is not a safety risk |
+| A fast, small model with three backups | One larger model | Faster and cheaper replies (measured in the README), and an overloaded model does not take the app down. The rules are in code, so a smaller model is not a safety risk |
 | Bearer tokens created by us | OAuth | Enough for the brief and for Cursor. Claude's own connector screen would need OAuth |
 
 ## What I would do next

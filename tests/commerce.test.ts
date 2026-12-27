@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addToCart, viewCart } from "@/commerce/cart";
+import { addToCart, forgetOrderLimits, viewCart } from "@/commerce/cart";
 import { getMenu, search } from "@/commerce/catalog";
 import { cancelOrder, placeOrder, previewOrder, statusAfter, trackOrder } from "@/commerce/orders";
 import { updateProfile, type User } from "@/commerce/users";
@@ -145,6 +145,27 @@ test("going over the usual budget is a warning in the preview, not a second ques
   const preview = await previewOrder(user);
   expect(preview.warnings.join()).toContain("above your usual budget of ₹300");
   expect((await placeOrder(user, preview.confirmation_id)).status).toBe("PLACED");
+});
+
+test("a cart that a profile change made unsafe says so, and food can still be taken out", async () => {
+  const user = await newUser();
+  const [dairy] = await findDishes({ has: "dairy" });
+  await add(user, dairy.id, 2);
+  const updated = await updateProfile(user.id, { diet: "nonveg", allergens: ["dairy"], city: "Bengaluru" });
+  expect((await viewCart(updated)).warnings.join()).toContain("contains dairy");
+  expect((await addToCart(updated, { dish_id: dairy.id, quantity: 1, mode: "set" })).items[0].quantity).toBe(1);
+  await expect(addToCart(updated, { dish_id: dairy.id, quantity: 2, mode: "set" })).rejects.toEqual(code("ALLERGEN_BLOCKED"));
+});
+
+test("a new chat drops the old price limit but keeps the allergens", async () => {
+  const user = await newUser();
+  const [plain] = await findDishes({ not: "gluten" });
+  const [bread] = (await findDishes({ has: "gluten" })).filter((d) => d.restaurant_id === plain.restaurant_id);
+  await addToCart(user, { dish_id: plain.id, quantity: 1, mode: "set", limits: { max_total: plain.price, exclude_allergens: ["gluten"] } });
+  await expect(add(user, plain.id)).rejects.toEqual(code("OVER_LIMIT"));
+  await forgetOrderLimits(user.id);
+  expect((await add(user, plain.id)).items[0].quantity).toBe(2);
+  await expect(add(user, bread.id)).rejects.toEqual(code("ALLERGEN_BLOCKED"));
 });
 
 test("a search that finds nothing names real dishes the user can have", async () => {
