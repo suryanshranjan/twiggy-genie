@@ -43,7 +43,7 @@ export function Chat({ user, chat, starters }: Props) {
   // Refresh the cart as each tool finishes, not only at the end of the reply.
   const finishedTools = messages.at(-1)?.parts.filter((p) => p.type === "dynamic-tool" && p.state === "output-available").length ?? 0;
   useEffect(() => { if (finishedTools > 0) refreshCart(); }, [refreshCart, finishedTools]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, error]);
 
   async function newChat() {
     await api("/api/chat", "PUT");
