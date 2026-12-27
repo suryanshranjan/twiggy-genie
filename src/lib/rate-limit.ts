@@ -10,6 +10,7 @@ const LIMITS = {
   chatTotal: { max: 1500, seconds: DAY }, // accounts are free, so only a total really caps the Gemini bill
   loginPerAddress: { max: 60, seconds: HOUR },
   loginPerEmail: { max: 20, seconds: HOUR },
+  testLoginPerAddress: { max: 500, seconds: HOUR }, // their password is public, so there is nothing to guess; an office may share one address
   signUpPerAddress: { max: 30, seconds: HOUR },
   evalTokenPerAddress: { max: 120, seconds: 60 },
   groupAddsPerUser: { max: 30, seconds: 60 },

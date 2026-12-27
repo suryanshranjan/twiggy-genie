@@ -10,3 +10,6 @@ export const DEMO_ACCOUNTS: { email: string; name: string; about: string; profil
   { email: "jinal@twiggy.test", name: "Jinal", about: "Jain, Pune",
     profile: { diet: "jain", allergens: [], city: "Pune", area: "Koregaon Park" } },
 ];
+
+export const isTestLogin = (email: string, password: string) =>
+  password === DEMO_PASSWORD && DEMO_ACCOUNTS.some((d) => d.email === email.trim().toLowerCase());
