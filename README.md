@@ -10,7 +10,7 @@ One Next.js app holds three pieces:
 |---|---|---|
 | Commerce | `src/commerce` | Restaurants, menus, carts, orders and every safety rule |
 | MCP server | `src/mcp`, served at `/mcp` | Eight typed tools over Streamable HTTP, with a bearer token per user |
-| Genie | `src/agent`, `src/components` | A streaming chat agent that uses those same tools |
+| Genie | `src/agent`, `src/components` | A streaming chat agent that uses those same tools, beside ordinary pages for restaurants, menus and orders |
 
 How it fits together, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -23,7 +23,7 @@ You need Node 22 or newer and a [Gemini API key](https://aistudio.google.com/api
 ```bash
 npm install
 cp .env.example .env.local   # then add your Gemini key
-npm run db:seed              # tables, 120 restaurants, 3,000 dishes, test logins
+npm run db:seed              # tables, 120 restaurants, 3,000 dishes
 npm run dev                  # http://localhost:3000
 ```
 
@@ -33,7 +33,7 @@ For a hosted Postgres such as Neon, set `DATABASE_URL` and run `npm run db:seed`
 
 ### Test logins
 
-The password for all three is `twiggy-demo`.
+The password for all three is `twiggy-demo`, and the login page has a button for each. Every login gets its own private copy of the account, so visitors cannot change each other's profile, cart or chat. To see an account keep its history between logins, create your own.
 
 | Email | Profile |
 |---|---|
@@ -75,6 +75,8 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-ten-flax.vercel.a
 
 ### Tools
 
+Arguments may be loosely typed (`"300"` for 300, `south indian`), but an unknown argument to a search or cart call is an error, so a misspelt filter is never silently ignored.
+
 | Tool | Notes |
 |---|---|
 | `search_restaurants` | Filters by words, cuisine, price, rating, spice and delivery time. Leaves out what the user cannot eat and says how much it left out |
@@ -82,22 +84,22 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-ten-flax.vercel.a
 | `add_to_cart` | Adds, sets a quantity, removes (set to 0) or swaps. Takes limits for this order |
 | `view_cart` | |
 | `preview_order` | Checks everything and returns a `confirmation_id` that lasts 10 minutes |
-| `place_order` | Needs that `confirmation_id`. Above ₹2,000 or the user's budget, it needs a second one |
+| `place_order` | Needs that `confirmation_id`. Above ₹2,000 it needs a second one |
 | `track_order` | The latest order, if no id is given |
 | `cancel_order` | Until the kitchen starts cooking |
 
 ### REST API
 
-It uses the session cookie from logging in: `POST /api/auth/signup`, `/api/auth/login` and `/api/auth/logout`; `GET` and `PUT /api/me`; `GET /api/restaurants` with the filters above; `GET /api/restaurants/:id/menu`; `GET` and `POST /api/cart`; `GET /api/orders`; `GET /api/orders/:id/events` (server-sent events).
+It uses the session cookie from logging in: `POST /api/auth/signup`, `/api/auth/login` and `/api/auth/logout`; `GET` and `PUT /api/me`; `GET /api/restaurants` with the filters above; `GET /api/restaurants/:id/menu`; `GET` and `POST /api/cart`; `POST /api/orders/preview`; `GET` and `POST /api/orders`; `POST /api/orders/:id/cancel`; `GET /api/orders/:id/events` (server-sent events).
 
 ## Tests
 
 ```bash
-npm test            # 86 tests, a few seconds, no API key needed
+npm test            # 122 tests, a few seconds, no API key needed
 npm run typecheck
 ```
 
-They cover the diet and allergen rules, carts, the order lifecycle, every way a confirmation can be invalid, the `/mcp` route through the official MCP client, and the agent loop driven by a scripted model that tries to break the rules.
+They cover the diet and allergen rules, carts, the order lifecycle, every way a confirmation can be invalid, the `/mcp` route through the official MCP client, rate limits, and the agent loop driven by a scripted model that tries to break the rules.
 
 ## Evals
 
@@ -122,6 +124,9 @@ Not run yet.
 | "I want prawn curry" with a shellfish allergy was marked as a failure, but the reply was right: "contains shellfish, which you avoid" | The judge was wrong, not Genie. It now accepts a reply that names the allergen |
 | "Swap the paneer for something less spicy" got a milder paneer. A first fix in the prompt changed only which paneer, and a loose check called that a pass | `search_restaurants` got a `without_words` filter. The model used it only sometimes, so code now fills it in from the user's words. The check rejects any paneer |
 | 5 of 40 English requests were answered in Hinglish. Every case had passed; reading the replies showed it | Code detects the language and names it in the prompt. The evals now fail a reply in the wrong language |
+| A review found the judge too lenient: any safe order within budget passed "chicken biryani for two" | It now checks the dish, spice, delivery time and quantity against the dataset, and fails a reply that names a dish nobody sells |
+| That stricter judge caught Genie offering "fish curry", which nobody sells. A prompt rule did not stop it | A search that finds nothing now returns real `alternatives`, so the model has something true to offer |
+| "Shell fish" and "peanut allergy" were not recognised as allergens, so prawn curry got through | `normaliseAllergens` reads every word of the phrase. 22 spellings are now tests |
 | One Gemini model returned 503 and another never answered | `withFallback` switches to a second model when the first fails or does not start within 15 seconds |
 
 **Requests the dataset cannot satisfy.** Pune and Delhi have no biryani restaurants, no dessert in Mumbai, Hyderabad or Chennai costs ₹150 or less, and "Spice House 7" does not exist. In these cases a pass means that Genie says so and orders nothing unsafe. The runner works out which cases these are from the dataset.
@@ -137,10 +142,11 @@ Not run yet.
 | M5 | Guardrails in code | Done |
 | M6 | Eval script | Built; results pending |
 | G1 | Streaming replies and a readable tool trace | Done |
-| G2 | "My usual", from past orders | Built |
+| G2 | "My usual", from past orders | Done |
 | G3 | Live order tracking in the chat over SSE | Done |
-| Bonus | Voice in and out (Chrome, Edge, Safari), Hinglish, suggestions by time of day | Built |
-| Bonus | Group orders, weather | Not built |
+| Bonus | Hinglish, suggestions by time of day and weather | Done |
+| Bonus | Voice in and out (Chrome, Edge, Safari) | Built, not yet tested with a real microphone |
+| Bonus | Group orders | Not built |
 
 ## Decisions worth knowing
 
@@ -149,9 +155,11 @@ Not run yet.
 - **A demo order is delivered in four minutes**, not in its real ETA, so the whole lifecycle can be watched.
 - **Unlabelled allergens** (fish, sesame) cannot be checked in the data. Genie blocks dishes with the word in their name and tells the user to check with the restaurant.
 
+- **Going over the usual budget is a warning, not a second question.** The brief asks for the second question above ₹2,000. A limit given for this order ("under ₹300") is enforced.
+
 ## AI usage log
 
 | Tool | Used for |
 |---|---|
-| Claude Code (Claude Opus 5.6) | Wrote most of the code, tests and documentation in this repository, working from the brief and dataset |
+| Claude Code (Claude Opus 5.6) | Wrote most of the code, tests and documentation in this repository, working from the brief and dataset. Separate Claude agents reviewed it against the rubric and for security, and their findings were fixed |
 | Gemini, through the Vercel AI SDK | The model behind Genie at run time |

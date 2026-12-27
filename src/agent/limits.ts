@@ -9,8 +9,8 @@ const MONEY = [
 const PER_PERSON = /\b(each|per person|per head|per plate)\b/i;
 const MINUTES = /(\d{1,3})\s*(?:min|mins|minute|minutes)\b/gi;
 
-// "no cheese" is usually about taste, so these words block all dairy only when they are in the profile.
-const TASTE_WORDS = new Set(["cheese", "paneer", "butter", "ghee", "curd"]);
+// "no cheese" is usually about taste, so these words block the whole allergen only when they are in the profile.
+const TASTE_WORDS = new Set(["cheese", "paneer", "butter", "ghee", "curd", "yogurt", "yoghurt", "cream", "bread", "tofu"]);
 const FOODS = [...TRACKED_ALLERGENS.map((a) => a.replace("_", "[ _-]?")), ...Object.keys(ALLERGEN_WORDS).filter((w) => !TASTE_WORDS.has(w))]
   .sort((a, b) => b.length - a.length).join("|");
 const FOOD = `(?:${FOODS})s?`;

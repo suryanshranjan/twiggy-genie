@@ -15,7 +15,7 @@ interface Props { cart: CartView; address?: string; onQuantity?: (dishId: string
 /** A restaurant bill. It is used for the live cart and for the preview inside the chat. */
 export function Bill({ cart, address, onQuantity, busy, children }: Props) {
   if (cart.items.length === 0) {
-    return <div className="bill empty"><p>Your cart is empty.</p><p>Tell Genie what you would like, and it will appear here.</p></div>;
+    return <div className="bill empty"><p>Your cart is empty.</p><p>Ask Genie for something, or add a dish from a restaurant.</p></div>;
   }
   return (
     <div className="bill">

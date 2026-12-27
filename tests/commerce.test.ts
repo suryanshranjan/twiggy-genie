@@ -139,10 +139,40 @@ test("above ₹2,000 it takes two confirmations", async () => {
   expect((await placeOrder(user, asked.confirmation_id)).status).toBe("PLACED");
 });
 
-test("above the usual budget it also takes two confirmations", async () => {
+test("going over the usual budget is a warning in the preview, not a second question", async () => {
   const user = await newUser({ budget: 300 });
   await add(user, "D0001");
-  expect((await previewOrder(user)).needs_second_confirmation).toBe(true);
+  const preview = await previewOrder(user);
+  expect(preview.warnings.join()).toContain("above your usual budget of ₹300");
+  expect((await placeOrder(user, preview.confirmation_id)).status).toBe("PLACED");
+});
+
+test("a search that finds nothing names real dishes the user can have", async () => {
+  const user = await newUser({ allergens: ["shellfish"], city: "Chennai" });
+  const { restaurants, alternatives } = await search(user, { query: "prawn curry" });
+  expect(restaurants).toEqual([]);
+  expect(alternatives.length).toBeGreaterThan(0);
+  expect(alternatives.join()).not.toMatch(/prawn|crab/i);
+  const sold = (await findDishes({ city: "Chennai", not: "shellfish" })).map((d) => d.name);
+  for (const name of alternatives) expect(sold.some((s) => s.startsWith(name))).toBe(true);
+});
+
+test("emptying the cart drops the price limit but not what must stay out of the food", async () => {
+  const user = await newUser();
+  const [plain] = await findDishes({ not: "gluten" });
+  const [bread] = await findDishes({ has: "gluten" });
+  await addToCart(user, { dish_id: plain.id, quantity: 1, mode: "add", limits: { exclude_allergens: ["gluten"], max_total: 5000 } });
+  await addToCart(user, { dish_id: plain.id, quantity: 0, mode: "set" });
+  await expect(add(user, bread.id)).rejects.toEqual(code("ALLERGEN_BLOCKED"));
+});
+
+test("a menu never marks a dish orderable that the cart would refuse", async () => {
+  const user = await newUser({ city: "Pune" });
+  const [closed] = await findDishes({ city: "Pune", open: false });
+  for (const id of ["R001", closed.restaurant_id]) {
+    const { dishes } = await getMenu(user, id);
+    expect(dishes.every((d) => !d.orderable && d.blocked_reason)).toBe(true);
+  }
 });
 
 test("a profile change after the preview is respected", async () => {

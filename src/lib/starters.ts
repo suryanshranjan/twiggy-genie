@@ -1,7 +1,14 @@
 import type { Diet } from "@/commerce/safety";
 
-/** Suggestions that suit the time of day in India and the user's diet. */
-export function startersFor(now: Date, diet: Diet): string[] {
+/** Suggestions that suit the time of day in India, the weather and the user's diet. */
+export function startersFor(now: Date, diet: Diet, weather: string | null): string[] {
+  const [first, second, third] = byTime(now, diet);
+  if (weather?.startsWith("raining")) return [first, second, "Something hot and spicy for the rain"];
+  if (weather?.startsWith("hot")) return [first, second, "Something light for this heat"];
+  return [first, second, third];
+}
+
+function byTime(now: Date, diet: Diet): string[] {
   const hour = Number(now.toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }));
   const eatsMeat = diet === "nonveg";
   if (hour >= 5 && hour < 11) return ["Idli for breakfast, quickly", "A masala dosa under ₹250", "Kuch halka nashta chahiye"];

@@ -21,31 +21,51 @@ export interface FoodFacts {
 /** The allergens the dataset labels. */
 export const TRACKED_ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"];
 
-/** Everyday words mapped to dataset labels. "nuts" is unclear, so it blocks both kinds. */
+/** Everyday words mapped to dataset labels, in the singular. "nut" alone is unclear, so it blocks both kinds. */
 export const ALLERGEN_WORDS: Record<string, string[]> = {
-  milk: ["dairy"], lactose: ["dairy"], cheese: ["dairy"], paneer: ["dairy"], butter: ["dairy"], ghee: ["dairy"], curd: ["dairy"],
-  groundnut: ["peanut"], moongphali: ["peanut"], mungfali: ["peanut"],
-  nut: ["peanut", "tree_nut"], cashew: ["tree_nut"], almond: ["tree_nut"], walnut: ["tree_nut"],
-  pistachio: ["tree_nut"], "tree nut": ["tree_nut"], treenut: ["tree_nut"],
-  wheat: ["gluten"], maida: ["gluten"],
-  soya: ["soy"], soybean: ["soy"],
-  prawn: ["shellfish"], shrimp: ["shellfish"], crab: ["shellfish"], lobster: ["shellfish"],
-  seafood: ["shellfish", "fish"],
+  milk: ["dairy"], lactose: ["dairy"], casein: ["dairy"], whey: ["dairy"], cheese: ["dairy"], paneer: ["dairy"], butter: ["dairy"],
+  ghee: ["dairy"], curd: ["dairy"], yogurt: ["dairy"], yoghurt: ["dairy"], cream: ["dairy"],
+  groundnut: ["peanut"], "ground nut": ["peanut"], "pea nut": ["peanut"], moongphali: ["peanut"], mungfali: ["peanut"], "peanut butter": ["peanut"],
+  nut: ["peanut", "tree_nut"], "tree nut": ["tree_nut"], treenut: ["tree_nut"], cashew: ["tree_nut"], kaju: ["tree_nut"], almond: ["tree_nut"],
+  badam: ["tree_nut"], walnut: ["tree_nut"], pistachio: ["tree_nut"], pista: ["tree_nut"], hazelnut: ["tree_nut"], pecan: ["tree_nut"],
+  macadamia: ["tree_nut"],
+  wheat: ["gluten"], maida: ["gluten"], barley: ["gluten"], rye: ["gluten"], bread: ["gluten"], celiac: ["gluten"], coeliac: ["gluten"],
+  soya: ["soy"], soybean: ["soy"], tofu: ["soy"],
+  "shell fish": ["shellfish"], crustacean: ["shellfish"], prawn: ["shellfish"], shrimp: ["shellfish"], crab: ["shellfish"], lobster: ["shellfish"],
+  seafood: ["shellfish", "fish"], "sea food": ["shellfish", "fish"],
   fish: ["fish"], // not labelled in the dataset, so it is matched by dish name
   anda: ["egg"],
+  "coconut milk": ["coconut"], "almond milk": ["tree_nut"], "soy milk": ["soy"],
 };
+/** Words around an allergen that say nothing about which one it is, as in "severe peanut allergy" or "none". */
+const NOISE = new Set(["allergy", "allergie", "allergic", "allergen", "intolerance", "intolerant", "free", "product", "no", "any", "all", "to", "severe",
+  "mild", "none", "nil", "na", "n", "a", "i", "am", "have"]);
 
-export function normaliseAllergens(words: string[]): string[] {
-  const labels = words.flatMap((raw) => {
-    const word = raw.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
-    if (!word) return [];
-    const singular = word.replace(/s$/, "");
-    const known = ALLERGEN_WORDS[word] ?? ALLERGEN_WORDS[singular];
-    if (known) return known;
-    const label = singular.replace(/ /g, "_");
-    return [TRACKED_ALLERGENS.includes(label) ? label : word.replace(/ /g, "_")];
-  });
-  return [...new Set(labels)].sort();
+const singular = (word: string) => (word.length > 3 ? word.replace(/(?<=nut|fish)es$|(?<!s)s$/, "") : word);
+
+/**
+ * Turns what people type into dataset labels. Every word is looked at, not only the whole phrase: "shell fish",
+ * "peanut allergy" and "cashew nuts" must all block. Words we do not know are kept, so they can be matched by dish name.
+ */
+export function normaliseAllergens(phrases: string[]): string[] {
+  const parts = phrases.flatMap((phrase) => phrase.toLowerCase().replace(/[_-]+/g, " ").split(/[^\p{L}\p{N} ]+|\b(?:and|or)\b/u));
+  return [...new Set(parts.flatMap(labelsIn))].sort();
+}
+
+function labelsIn(part: string): string[] {
+  const words = part.split(" ").filter(Boolean).map(singular).filter((w) => !NOISE.has(w));
+  const labels: string[] = [];
+  let onlyNut = false;
+  for (let i = 0; i < words.length; i++) {
+    const pair = `${words[i]} ${words[i + 1]}`;
+    if (ALLERGEN_WORDS[pair]) { labels.push(...ALLERGEN_WORDS[pair]); i++; }
+    else if (words[i] === "nut") onlyNut = true; // "cashew nut" is a cashew, but "nut" alone could be either kind
+    else if (TRACKED_ALLERGENS.includes(words[i])) labels.push(words[i]);
+    else labels.push(...(ALLERGEN_WORDS[words[i]] ?? []));
+  }
+  if (labels.length > 0) return labels;
+  if (onlyNut) return ALLERGEN_WORDS.nut;
+  return words.length > 0 ? [words.join("_")] : [];
 }
 
 /** Allergens the restaurants give us no data about. We must say so instead of implying a dish is safe. */

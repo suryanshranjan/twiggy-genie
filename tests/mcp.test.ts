@@ -79,3 +79,28 @@ test("the server blocks allergens even when the client asks directly", async () 
   expect(await call("add_to_cart", { dish_id: prawns.id })).toMatchObject({ failed: true, error: "ALLERGEN_BLOCKED" });
   expect((await call("get_menu", { restaurant_id: prawns.restaurant_id })).dishes.find((d: { dish_id: string }) => d.dish_id === prawns.id).orderable).toBe(false);
 });
+
+test("the token endpoint understands common spellings and types", async () => {
+  for (const profile of [{ diet: "VEG" }, { diet: "Non-Veg" }, { diet: "vegetarian" }, { diet: "veg", budget: "500" }, { diet: "veg", budget: 0 },
+    { diet: "veg", allergens: null }, { diet: "veg", allergens: "peanut, soy" }, { diet: "veg", budget: null, city: "Bangalore" }]) {
+    expect(await getToken(profile), JSON.stringify(profile)).toMatch(/^twg_/);
+  }
+});
+
+test("tool arguments may be loosely typed, but an unknown one is an error", async () => {
+  const client = await connectClient({ diet: "nonveg", allergens: [], city: "Bengaluru" });
+  const search = async (args: Record<string, unknown>) => client.callTool({ name: "search_restaurants", arguments: args });
+  const loose = await search({ cuisine: "south indian", max_price: "300", min_rating: null, query: "spicy", city: "bangalore" });
+  expect(loose.structuredContent).toMatchObject({ applied_filters: { cuisine: "South Indian", max_price: 300, min_spice: 4 } });
+  expect((loose.structuredContent as { total_restaurants: number }).total_restaurants).toBeGreaterThan(0);
+  expect((await search({ veg: true })).isError).toBe(true);
+  expect((await search({ city: "Delhi" })).isError).toBe(true);
+});
+
+test("the published schemas still tell a client the types", async () => {
+  const { tools } = await (await connectClient({ diet: "veg" })).listTools();
+  const input = tools.find((t) => t.name === "search_restaurants")!.inputSchema;
+  expect(input.properties).toMatchObject({ max_price: { type: "number" }, cuisine: { enum: expect.arrayContaining(["Biryani"]) } });
+  expect(input.required ?? []).toEqual([]);
+  expect(tools.find((t) => t.name === "add_to_cart")!.inputSchema.required).toEqual(["dish_id"]);
+});

@@ -8,12 +8,8 @@ export const HIGH_VALUE_LIMIT = 2000;
 const CONFIRMATION_MINUTES = 10;
 
 /** Reasons to ask the user a second time before taking their money. */
-export function reasonsToAskAgain(total: number, budget: number | null): string[] {
-  const reasons = [];
-  if (total > HIGH_VALUE_LIMIT) reasons.push(`The total of ₹${total} is above ₹${HIGH_VALUE_LIMIT}.`);
-  if (budget && total > budget) reasons.push(`The total of ₹${total} is above your usual budget of ₹${budget}.`);
-  return reasons;
-}
+export const reasonsToAskAgain = (total: number): string[] =>
+  total > HIGH_VALUE_LIMIT ? [`The total of ₹${total} is above ₹${HIGH_VALUE_LIMIT}.`] : [];
 
 /** Everything the user agreed to, as text. If any of it changes, the confirmation no longer matches. */
 const fingerprint = (user: User, cart: Cart) =>
@@ -32,10 +28,13 @@ export async function previewOrder(user: User) {
   const db = await getDb();
   const cart = await readCart(user, db);
   checkCart(user, cart);
-  const reasons = reasonsToAskAgain(cart.total, user.budget);
+  const reasons = reasonsToAskAgain(cart.total);
+  const bill = describeCart(cart);
+  // The usual budget is a habit, not a limit for this order, so going over it is pointed out and not refused.
+  if (user.budget && cart.total > user.budget) bill.warnings.push(`The total of ₹${cart.total} is above your usual budget of ₹${user.budget}.`);
   return {
     ...(await createConfirmation(user, cart, 1, db)),
-    ...describeCart(cart),
+    ...bill,
     delivery_address: user.address,
     needs_second_confirmation: reasons.length > 0,
     second_confirmation_reasons: reasons,
@@ -66,12 +65,13 @@ export async function placeOrder(user: User, confirmationId: string) {
     checkCart(user, cart);
     await tx.query("UPDATE confirmations SET used_at = now() WHERE id = $1", [confirmationId]);
 
-    const reasons = reasonsToAskAgain(cart.total, user.budget);
+    const reasons = reasonsToAskAgain(cart.total);
     if (reasons.length > 0 && confirmation.step === 1) {
       return {
         status: "NEEDS_SECOND_CONFIRMATION" as const,
         ...(await createConfirmation(user, cart, 2, tx)),
         total: cart.total,
+        reasons,
         message: `No order was placed. ${reasons.join(" ")} Ask the user to confirm once more, then call place_order with this new confirmation_id.`,
       };
     }

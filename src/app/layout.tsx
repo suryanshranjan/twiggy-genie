@@ -6,7 +6,7 @@ const sans = Anek_Latin({ subsets: ["latin"], variable: "--sans" });
 const mono = Spline_Sans_Mono({ subsets: ["latin"], variable: "--mono" });
 
 export const metadata: Metadata = {
-  title: "Genie by Twiggy",
+  title: { default: "Twiggy", template: "%s | Twiggy" },
   description: "Order food by saying what you feel like eating.",
 };
 export const viewport: Viewport = { themeColor: "#ffffff" };

@@ -101,5 +101,11 @@ CREATE TABLE IF NOT EXISTS chats (
   pending    text,                          -- confirmation id shown in the last reply, if any
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- How often each user or address did something. See src/lib/rate-limit.ts.
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key       text PRIMARY KEY,
+  count     int NOT NULL,
+  resets_at timestamptz NOT NULL
+);
 CREATE INDEX IF NOT EXISTS chats_user ON chats(user_id, updated_at DESC);
 `;

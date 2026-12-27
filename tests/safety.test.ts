@@ -20,6 +20,26 @@ test("everyday allergen words become dataset labels", () => {
   expect(normaliseAllergens(["nuts"])).toEqual(["peanut", "tree_nut"]);
 });
 
+test.each([
+  ["shell fish", "shellfish"], ["shell-fish", "shellfish"], ["crustaceans", "shellfish"], ["Shellfish allergy", "shellfish"],
+  ["peanut allergy", "peanut"], ["ground nut", "peanut"], ["allergic to peanuts", "peanut"], ["peanut butter", "peanut"],
+  ["cashew nuts", "tree_nut"], ["hazelnut", "tree_nut"], ["tree-nuts", "tree_nut"], ["TREE_NUT", "tree_nut"], ["pecans", "tree_nut"],
+  ["dairy products", "dairy"], ["milk products", "dairy"], ["yogurt", "dairy"], ["lactose intolerant", "dairy"],
+  ["gluten-free", "gluten"], ["wheat gluten", "gluten"], ["soy sauce", "soy"], ["soybeans", "soy"], ["egg whites", "egg"],
+])("%s is understood as %s", (typed, label) => expect(normaliseAllergens([typed])).toEqual([label]));
+
+test("one text can hold several allergens, and unknown ones are kept", () => {
+  expect(normaliseAllergens(["peanuts, shell fish and mustard"])).toEqual(["mustard", "peanut", "shellfish"]);
+  expect(normaliseAllergens(["coconut"])).toEqual(["coconut"]);
+  expect(normaliseAllergens(["brazil nuts"])).toEqual(["peanut", "tree_nut"]);
+  expect(normaliseAllergens(["none", "N/A", " "])).toEqual([]);
+});
+
+test("normalising twice changes nothing, because stored labels are normalised again with each request", () => {
+  const once = normaliseAllergens(["nuts", "seafood", "mustard seeds", "milk"]);
+  expect(normaliseAllergens(once)).toEqual(once);
+});
+
 test("an allergen the dataset does not label is still caught by name", () => {
   expect(whyUnsafe(dish({ name: "Fish Fry" }), { diet: "nonveg", allergens: ["fish"] })?.code).toBe("ALLERGEN_BLOCKED");
 });

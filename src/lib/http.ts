@@ -6,13 +6,22 @@ import { TOKEN_DAYS, issueToken, userForToken, type User } from "@/commerce/user
 
 export const SESSION_COOKIE = "twiggy_session";
 
+const DIET_WORDS: Record<string, string> = { vegetarian: "veg", nonvegetarian: "nonveg", egg: "eggetarian", eggitarian: "eggetarian" };
+/** Accepts "Non-Veg" and "vegetarian" as well as the four exact names. */
+function readDiet(value: unknown) {
+  if (typeof value !== "string") return value;
+  const word = value.toLowerCase().replace(/[^a-z]/g, "");
+  return DIET_WORDS[word] ?? word;
+}
+
+/** A profile from a form or a program. Forgiving about spelling and types, strict about the result. */
 export const profileSchema = z.object({
-  diet: z.enum(DIETS),
-  allergens: z.array(z.string().max(40)).max(20).default([]),
-  city: z.string(),
-  area: z.string().optional(),
+  diet: z.preprocess(readDiet, z.enum(DIETS)),
+  allergens: z.preprocess((v) => (typeof v === "string" ? v.split(",") : v ?? []), z.array(z.string().max(40)).max(20)),
+  city: z.string().max(60),
+  area: z.string().max(60).optional(),
   address: z.string().max(200).optional(),
-  budget: z.number().int().positive().nullish(),
+  budget: z.preprocess((v) => (v === "" || Number(v) === 0 ? null : typeof v === "string" ? Number(v) : v), z.number().positive().max(1_000_000).transform(Math.round).nullish()),
 });
 
 class NotSignedIn extends Error {}
@@ -35,7 +44,7 @@ export async function startSession(userId: string) {
   });
 }
 
-const HTTP_STATUS: Partial<Record<ErrorCode, number>> = { NOT_FOUND: 404, INVALID_INPUT: 400 };
+const HTTP_STATUS: Partial<Record<ErrorCode, number>> = { NOT_FOUND: 404, INVALID_INPUT: 400, TOO_MANY_REQUESTS: 429 };
 
 /** Runs a route and turns the errors we expect into clear JSON responses. */
 export async function route(work: () => Promise<object>): Promise<Response> {

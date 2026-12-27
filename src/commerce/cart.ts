@@ -29,7 +29,8 @@ export async function readCart(user: User, db: Queryable) {
   const lines = await db.query<CartLine>(
     `SELECT d.*, c.quantity FROM cart_items c JOIN dishes d ON d.id = c.dish_id WHERE c.user_id = $1 ORDER BY d.id`, [user.id]);
   const restaurant = row?.restaurant_id && lines.length ? await getRestaurant(row.restaurant_id, db) : null;
-  const limits = lines.length ? row.limits : {};
+  // An empty cart forgets its price and time limits, but not what must stay out of the food.
+  const limits: Limits = lines.length ? row.limits : { diet: row?.limits.diet, exclude_allergens: row?.limits.exclude_allergens };
   return {
     restaurant, lines, limits,
     total: lines.reduce((sum, line) => sum + line.price * line.quantity, 0),

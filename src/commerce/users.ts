@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { getDb } from "@/db/client";
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "./demo-accounts";
 import { CommerceError } from "./errors";
 import { CITIES, findCity, type Point } from "./places";
 import { normaliseAllergens, type Diet } from "./safety";
@@ -51,11 +52,19 @@ export const signUp = async (email: string, name: string, password: string, prof
 export const createEvalUser = (profile: ProfileInput) =>
   insertUser(`eval-${randomUUID()}@eval.invalid`, "Eval user", null, profile);
 
+/** Compared against when the email is unknown, so that both cases take equally long. */
+const DUMMY_HASH = `${"0".repeat(32)}:${"0".repeat(128)}`;
+
 export async function logIn(email: string, password: string): Promise<User> {
+  // Test logins are public. Each one becomes a new private user, so visitors cannot change each other's profile or chats.
+  const demo = DEMO_ACCOUNTS.find((d) => d.email === email.trim().toLowerCase());
+  if (demo && password === DEMO_PASSWORD) return insertUser(`demo-${randomUUID()}@demo.invalid`, demo.name, null, demo.profile);
+
   const [row] = await (await getDb()).query<User & { password_hash: string | null }>(
     `SELECT ${USER_COLUMNS}, password_hash FROM users WHERE email = $1`, [email.trim().toLowerCase()]);
   // One message for both cases, so the form does not reveal which emails have accounts.
-  if (!row?.password_hash || !(await passwordMatches(password, row.password_hash))) {
+  const matches = await passwordMatches(password, row?.password_hash ?? DUMMY_HASH);
+  if (!row?.password_hash || !matches) {
     throw new CommerceError("INVALID_INPUT", "Wrong email or password.");
   }
   const { password_hash: _, ...user } = row;
@@ -91,6 +100,12 @@ export async function userForToken(token: string | undefined | null, kind: keyof
     `SELECT ${columns} FROM tokens t JOIN users u ON u.id = t.user_id
      WHERE t.token_hash = $1 AND t.kind = $2 AND t.expires_at > now()`, [hashToken(token), kind]);
   return user ?? null;
+}
+
+/** One personal MCP token at a time: a new one replaces the old, which is also how to revoke a leaked one. */
+export async function replaceMcpToken(userId: string): Promise<string> {
+  await (await getDb()).query("DELETE FROM tokens WHERE user_id = $1 AND kind = 'mcp'", [userId]);
+  return issueToken(userId, "mcp");
 }
 
 export const revokeToken = async (token: string) =>

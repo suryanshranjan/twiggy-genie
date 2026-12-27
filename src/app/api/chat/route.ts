@@ -2,7 +2,9 @@ import { createUIMessageStreamResponse } from "ai";
 import { z } from "zod";
 import { latestChat, startChat } from "@/agent/chats";
 import { replyTo } from "@/agent/genie";
+import { weatherAt } from "@/lib/weather";
 import { requireUser, route } from "@/lib/http";
+import { addressOf, limit } from "@/lib/rate-limit";
 
 export const maxDuration = 120;
 const body = z.object({ chatId: z.uuid(), text: z.string().trim().min(1).max(1000) });
@@ -15,6 +17,9 @@ export const PUT = () => route(async () => startChat((await requireUser()).id));
 export const POST = (request: Request) => route(async () => {
   const user = await requireUser();
   const { chatId, text } = body.parse(await request.json());
-  const { stream } = await replyTo(user, chatId, text);
+  await limit("chatPerUser", user.id);
+  await limit("chatPerAddress", addressOf(request));
+  await limit("chatTotal");
+  const { stream } = await replyTo(user, chatId, text, { weather: await weatherAt(user) });
   return createUIMessageStreamResponse({ stream });
 });

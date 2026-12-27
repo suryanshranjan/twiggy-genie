@@ -13,7 +13,8 @@ export type ErrorCode =
   | "CONFIRMATION_EXPIRED"
   | "CONFIRMATION_USED"
   | "CART_CHANGED"
-  | "TOO_LATE_TO_CANCEL";
+  | "TOO_LATE_TO_CANCEL"
+  | "TOO_MANY_REQUESTS";
 
 /** A rule said no. The message is written for the user; the code is for programs. */
 export class CommerceError extends Error {

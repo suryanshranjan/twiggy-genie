@@ -19,7 +19,7 @@ flowchart LR
   G[Gemini]
   D[(Postgres)]
   W -- "chat, session cookie" --> A
-  W -- "cart, SSE tracking" --> R
+  W -- "cart, checkout, SSE tracking" --> R
   X -- "/mcp, bearer token" --> M
   A <--> G
   A -- "MCP, in memory" --> M
@@ -80,11 +80,26 @@ erDiagram
 | "Ignore my allergy" | Requests can tighten the profile but never loosen it | `combineRules` |
 | Ordering without consent | `place_order` needs a stored confirmation that is unused, unexpired and matches the cart | `commerce/orders.ts` |
 | Genie treating something else as a yes | The model is not given `place_order` unless the last reply had a preview and this message is only agreement | `agent/genie.ts`, `agent/consent.ts` |
-| An expensive mistake | Above ₹2,000 or the user's budget, the first confirmation is exchanged for a second instead of placing the order | `placeOrder` |
+| An expensive mistake | Above ₹2,000, the first confirmation is exchanged for a second instead of placing the order | `placeOrder` |
 | "Under ₹300" forgotten by the model | Code reads limits from the user's words and adds them to the tool calls | `agent/limits.ts` |
 | Instructions hidden in restaurant descriptions | Descriptions are never selected from the database, so no model sees them. No tool can change the address or skip confirmation | `commerce/catalog.ts` |
 | Reading another user's data | No tool takes a user id. The user comes from the token | `mcp/server.ts` |
+| An allergen typed in an unusual way ("shell fish", "peanut allergy") | Every word is matched to a label. An unknown word is matched against dish names, and the user is warned | `normaliseAllergens` |
 | Double click or retry | A row lock, a one-time confirmation and the unique constraint | `placeOrder` |
+
+## Security
+
+| Risk | What stops it | File |
+|---|---|---|
+| Someone running up the Gemini bill | Limits per user, per IP address and in total, counted in Postgres because each server instance has its own memory | `lib/rate-limit.ts` |
+| Another site acting for a logged-in user | HttpOnly, SameSite cookies, and changes from a foreign origin are refused | `proxy.ts` |
+| Guessing passwords or finding out who has an account | Login limits, scrypt, and the same answer and work for an unknown email | `commerce/users.ts` |
+| A visitor altering a public test account for the next one | Each test login creates a private copy | `commerce/demo-accounts.ts` |
+| Huge requests or batches to `/mcp` | At most 100 KB and 10 calls per request; every text has a maximum length | `app/mcp/route.ts` |
+| A leaked MCP token | Only hashes are stored, and creating a new token from the profile revokes the old one | `replaceMcpToken` |
+| Injected scripts or framing | React escapes all text; the content security policy blocks other origins and frames | `next.config.ts` |
+
+Known gap: signing up does not verify the email address, and the policy allows inline scripts because Next.js needs them without a nonce.
 
 ## Why the confirmation id lives in code
 
@@ -111,9 +126,9 @@ This choice is the model's. It is a matter of taste rather than safety, so it is
 | Limits read with regular expressions | Asking the model | Predictable and testable. It misses unusual phrasing, where the model can still pass the limit itself |
 | Strict "yes" detection | Asking the model | "Yes but make it two" never orders. Sometimes the user has to repeat a plain yes |
 | Dishes filtered in JavaScript after a query by city | All in SQL | Keeps the safety rules in one function. Fine for 500 dishes per city; at 50,000, diet and allergens should move into SQL too |
-| A fast, small model with a larger backup | One larger model | Replies in about 2 seconds instead of 10, and an overloaded model does not take the app down. The rules are in code, so a smaller model is not a safety risk |
+| A fast, small model with a larger backup | One larger model | Faster and cheaper replies (measured in the README), and an overloaded model does not take the app down. The rules are in code, so a smaller model is not a safety risk |
 | Bearer tokens created by us | OAuth | Enough for the brief and for Cursor. Claude's own connector screen would need OAuth |
 
 ## What I would do next
 
-OAuth for MCP clients, a rate limit on sign-up and chat, group orders, and evals in CI.
+OAuth for MCP clients, email verification, group orders, and evals in CI.

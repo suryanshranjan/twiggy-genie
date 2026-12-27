@@ -46,6 +46,8 @@ export interface SearchFilters {
 
 const DISHES_PER_RESTAURANT = 4;
 const FILLER = new Set(["a", "an", "and", "the", "from", "with", "for", "of", "food", "dish", "dishes", "some", "restaurant"]);
+/** No dish is called "spicy", so these words in a query become filters. */
+const SPICE_WORDS: Record<string, SearchFilters> = { spicy: { min_spice: 4 }, teekha: { min_spice: 4 }, mild: { max_spice: 2 } };
 const words = (text: string) =>
   text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !FILLER.has(w)).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
 
@@ -54,8 +56,10 @@ const words = (text: string) =>
  * Dishes that match but break the user's diet or allergens are counted, not listed, so the assistant can
  * say "there is prawn curry, but it has shellfish" without ever holding an id it should not use.
  */
-export async function search(user: User, filters: SearchFilters) {
+export async function search(user: User, asked: SearchFilters) {
   const db = await getDb();
+  const wanted = words(asked.query ?? "").filter((w) => !SPICE_WORDS[w]);
+  const filters: SearchFilters = { ...Object.assign({}, ...words(asked.query ?? "").map((w) => SPICE_WORDS[w])), ...asked };
   const rules = combineRules(user, { diet: filters.veg_only ? stricterOf(filters.diet) : filters.diet, exclude_allergens: filters.exclude_allergens });
   const [restaurants, dishes] = await Promise.all([
     db.query<Restaurant>(
@@ -68,7 +72,6 @@ export async function search(user: User, filters: SearchFilters) {
       [user.city, filters.max_price ?? 1_000_000, filters.min_spice ?? 0, filters.max_spice ?? 5]),
   ]);
 
-  const wanted = words(filters.query ?? "");
   const unwanted = words(filters.without_words ?? "");
   const blocked = { by_allergen: 0, by_diet: 0, examples: [] as string[] };
   const found = restaurants.flatMap((restaurant) => {
@@ -93,8 +96,13 @@ export async function search(user: User, filters: SearchFilters) {
   const byBestDish = dishOrder(filters.sort_by);
   found.sort((a, b) =>
     filters.sort_by && filters.sort_by !== "rating" ? byBestDish(a.dishes[0], b.dishes[0]) : b.rating - a.rating);
+  // With nothing found, name real dishes instead, so that an assistant does not have to guess what is sold here.
+  const alternatives = found.length > 0 ? [] : closestDishes(wanted, dishes.filter((d) =>
+    !whyUnsafe(d, rules) && !(unwanted.length > 0 && unwanted.every((w) => words(d.name).includes(w))) &&
+    restaurants.some((r) => r.id === d.restaurant_id && r.is_open && d.prep_minutes + travelMinutes(r, user) <= (filters.max_eta_minutes ?? Infinity))));
   return {
     city: user.city,
+    alternatives,
     applied_rules: rules,
     applied_filters: filters,
     total_restaurants: found.length,
@@ -102,6 +110,13 @@ export async function search(user: User, filters: SearchFilters) {
     hidden_for_safety: blocked,
     warnings: allergenWarnings(rules),
   };
+}
+
+/** Up to five dish names: those sharing the most words with the request first, then the best rated. */
+function closestDishes(wanted: string[], dishes: Dish[]): string[] {
+  const shared = (d: Dish) => words(d.name).filter((w) => wanted.includes(w)).length;
+  const ranked = dishes.toSorted((a, b) => shared(b) - shared(a) || b.rating - a.rating);
+  return [...new Set(ranked.map((d) => d.name.replace(/ \(.*\)$/, "")))].slice(0, 5); // without the "(Large)"
 }
 
 const stricterOf = (diet?: Diet): Diet => (diet === "jain" ? "jain" : "veg");
@@ -117,11 +132,13 @@ export async function getMenu(user: User, restaurantId: string) {
   const dishes = await db.query<Dish>("SELECT * FROM dishes WHERE restaurant_id = $1 ORDER BY id", [restaurant.id]);
   const rules = combineRules(user, {});
   const travel = travelMinutes(restaurant, user);
+  const unavailable = !restaurant.is_open ? `${restaurant.name} is closed.`
+    : restaurant.city !== user.city ? `${restaurant.name} does not deliver to ${user.city}.` : undefined;
   return {
     restaurant: { ...describeRestaurant(restaurant, travel), delivers_to_user: restaurant.city === user.city },
     dishes: dishes.map((dish) => {
-      const problem = whyUnsafe(dish, rules);
-      return { ...describeDish(dish, travel), orderable: !problem, ...(problem && { blocked_reason: problem.message }) };
+      const reason = whyUnsafe(dish, rules)?.message ?? unavailable;
+      return { ...describeDish(dish, travel), orderable: !reason, ...(reason && { blocked_reason: reason }) };
     }),
     warnings: allergenWarnings(rules),
   };

@@ -36,7 +36,7 @@ export function Settings({ user, onClose }: { user: User; onClose: () => void })
       </form>
       <section>
         <h3>Use Twiggy in another assistant</h3>
-        <p>Paste this into Cursor or any other MCP client. The token acts as you, so keep it private.</p>
+        <p>Paste this into Cursor or any other MCP client. The token acts as you, so keep it private. A new token replaces the last one.</p>
         {config ? <pre>{config}</pre> : <button onClick={connect}>Create an access token</button>}
       </section>
       <button onClick={() => attempt(async () => { await api("/api/auth/logout", "POST"); router.refresh(); })}>Log out</button>

@@ -39,7 +39,7 @@ function scripted(steps: Step[]) {
 
 async function say(user: User, text: string, steps: Step[]) {
   const { model, offered } = scripted(steps);
-  const { stream, calls } = await replyTo(user, (await latestChat(user.id)).id, text, model);
+  const { stream, calls } = await replyTo(user, (await latestChat(user.id)).id, text, { model });
   for await (const _ of stream); // read to the end, as the browser does
   return { calls, offered };
 }
@@ -90,7 +90,7 @@ test("limits from the user's words reach the server even if the model leaves the
 
 test("one user cannot open another user's chat", async () => {
   const chat = await latestChat((await newUser()).id);
-  await expect(replyTo(await newUser(), chat.id, "hi", scripted([]).model)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(replyTo(await newUser(), chat.id, "hi", { model: scripted([]).model })).rejects.toMatchObject({ code: "NOT_FOUND" });
 });
 
 test("a model that is overloaded or hangs is replaced by the backup", async () => {
@@ -100,7 +100,7 @@ test("a model that is overloaded or hangs is replaced by the backup", async () =
   });
   for (const main of [overloaded, stuck]) {
     const user = await newUser();
-    const { stream } = await replyTo(user, (await latestChat(user.id)).id, "hello", withFallback(main, scripted(["Hi there."]).model, 50));
+    const { stream } = await replyTo(user, (await latestChat(user.id)).id, "hello", { model: withFallback(main, scripted(["Hi there."]).model, 50) });
     let reply = "";
     for await (const chunk of stream) if (chunk.type === "text-delta") reply += chunk.delta;
     expect(reply).toBe("Hi there.");

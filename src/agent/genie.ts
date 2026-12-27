@@ -12,7 +12,10 @@ import { buildPrompt } from "./prompt";
 import { connectTools, pendingConfirmation } from "./tools";
 
 const MAX_STEPS = 10;
+const MAX_SEARCHES = 4; // per reply; after that Genie must answer with what it has
 const HISTORY = 30; // messages sent to the model; older ones stay in the database
+
+interface Options { model?: LanguageModel; weather?: string | null }
 
 /**
  * One turn of the conversation: takes the user's text and streams Genie's reply.
@@ -20,7 +23,7 @@ const HISTORY = 30; // messages sent to the model; older ones stay in the databa
  * Whether an order can be placed is decided here, before the model runs. place_order is offered only when
  * the previous reply ended with a preview and this message is a clear yes. Otherwise the model has no such tool.
  */
-export async function replyTo(user: User, chatId: string, text: string, model: LanguageModel = genieModel()) {
+export async function replyTo(user: User, chatId: string, text: string, { model = genieModel(), weather = null }: Options = {}) {
   const chat = await openChat(user.id, chatId);
   const messages: UIMessage[] = [...chat.messages, { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text }] }];
   await saveChat(chatId, messages, null); // keeps the user's message even if the model fails
@@ -33,17 +36,19 @@ export async function replyTo(user: User, chatId: string, text: string, model: L
   const { tools, calls, close } = connection;
   const language = replyLanguage(messages.filter((m) => m.role === "user").map(textOf));
   const withoutPlacing = Object.keys(tools).filter((name) => name !== "place_order");
+  const nextTools = () => calls.filter((c) => c.tool === "search_restaurants").length < MAX_SEARCHES
+    ? withoutPlacing : withoutPlacing.filter((name) => name !== "search_restaurants");
 
   const result = streamText({
     model,
-    instructions: buildPrompt({ user, cart, pastOrders, cuisines, language, now: new Date(), mayPlace: confirmedId !== null }),
+    instructions: buildPrompt({ user, cart, pastOrders, cuisines, language, weather, now: new Date(), mayPlace: confirmedId !== null }),
     messages: await convertToModelMessages(recent(messages), { ignoreIncompleteToolCalls: true }),
     tools,
     activeTools: withoutPlacing,
     prepareStep: ({ stepNumber }) =>
       confirmedId && stepNumber === 0
         ? { activeTools: ["place_order"], toolChoice: { type: "tool", toolName: "place_order" } }
-        : { activeTools: withoutPlacing, toolChoice: "auto" },
+        : { activeTools: nextTools(), toolChoice: "auto" },
     stopWhen: isStepCount(MAX_STEPS),
     temperature: 0.2,
     maxRetries: 2,

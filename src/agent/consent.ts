@@ -3,7 +3,10 @@ const AGREE = [
   "go ahead", "do it", "place it", "place the order", "place order", "place my order", "order it", "order now", "please", "pls", "thanks",
   "haan", "han", "haanji", "ji", "bilkul", "theek hai", "thik hai", "kar do", "kardo", "order kar do", "order kardo", "confirm karo", "mangwa do",
 ].sort((a, b) => b.length - a.length);
-const ONLY_AGREEMENT = new RegExp(`^(?:(?:${AGREE.join("|")})\\s*)+$`);
+const ONE = `(?:${AGREE.join("|")})`;
+// The space between phrases is required. If it were optional, "haanji" could be read two ways ("haanji" or "haan" + "ji"),
+// and checking a long run of them would take exponential time.
+const ONLY_AGREEMENT = new RegExp(`^${ONE}(?: ${ONE})*$`);
 
 /**
  * True only if the whole message is agreement. "yes but make it two" is a change, not a yes.
