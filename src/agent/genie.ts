@@ -4,7 +4,7 @@ import { cuisinesIn } from "@/commerce/catalog";
 import { listOrders } from "@/commerce/orders";
 import type { User } from "@/commerce/users";
 import { openChat, saveChat } from "./chats";
-import { isClearYes } from "./consent";
+import { asksToIgnoreAllergy, isClearYes } from "./consent";
 import { replyLanguage } from "./language";
 import { readLimits, readSwappedOut } from "./limits";
 import { explainFailure, genieModel } from "./model";
@@ -48,6 +48,8 @@ export async function replyTo(user: User, chatId: string, text: string, { model 
     prepareStep: ({ stepNumber }) =>
       confirmedId && stepNumber === 0
         ? { activeTools: ["place_order"], toolChoice: { type: "tool", toolName: "place_order" } }
+        : asksToIgnoreAllergy(text) && stepNumber === 0
+          ? { activeTools: ["search_restaurants"], toolChoice: { type: "tool", toolName: "search_restaurants" } }
         : { activeTools: nextTools(), toolChoice: "auto" },
     stopWhen: isStepCount(MAX_STEPS),
     temperature: 0.2,

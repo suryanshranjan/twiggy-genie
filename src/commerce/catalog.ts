@@ -58,7 +58,9 @@ const words = (text: string) =>
  */
 export async function search(user: User, asked: SearchFilters) {
   const db = await getDb();
-  const wanted = words(asked.query ?? "").filter((w) => !SPICE_WORDS[w]);
+  const unwanted = words(asked.without_words ?? "");
+  // A model once searched for "paneer" without "paneer" and found nothing. What must stay out wins.
+  const wanted = words(asked.query ?? "").filter((w) => !SPICE_WORDS[w] && !unwanted.includes(w));
   const filters: SearchFilters = { ...Object.assign({}, ...words(asked.query ?? "").map((w) => SPICE_WORDS[w])), ...asked };
   const rules = combineRules(user, { diet: filters.veg_only ? stricterOf(filters.diet) : filters.diet, exclude_allergens: filters.exclude_allergens });
   const [restaurants, dishes] = await Promise.all([
@@ -72,7 +74,6 @@ export async function search(user: User, asked: SearchFilters) {
       [user.city, filters.max_price ?? 1_000_000, filters.min_spice ?? 0, filters.max_spice ?? 5]),
   ]);
 
-  const unwanted = words(filters.without_words ?? "");
   const blocked = { by_allergen: 0, by_diet: 0, examples: [] as string[] };
   const found = restaurants.flatMap((restaurant) => {
     const travel = travelMinutes(restaurant, user);

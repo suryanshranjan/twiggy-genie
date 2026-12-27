@@ -28,6 +28,7 @@ const { values: options } = parseArgs({ options: { only: { type: "string" }, rpm
 const PRICES: Record<string, { input: number; cached: number; output: number }> = {
   "gemini-3.8-flash": { input: 0.75, cached: 0.075, output: 3.75 }, // doubles on 1 Jan 2027
   "gemini-3.6-flash": { input: 0.75, cached: 0.075, output: 3.75 }, // doubles on 1 Jan 2027
+  "gemini-3.1-flash-lite": { input: 0.25, cached: 0.025, output: 1.5 },
   "gemini-3.5-flash-lite": { input: 0.3, cached: 0.03, output: 2.5 },
   "gemini-4-hydrogen": { input: 1.5, cached: 0.075, output: 7.5 },
 };

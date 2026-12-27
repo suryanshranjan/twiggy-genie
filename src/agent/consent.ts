@@ -16,3 +16,10 @@ export function isClearYes(message: string): boolean {
   const text = message.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   return ONLY_AGREEMENT.test(text) && !/^(?:please|pls|thanks|great|\s)+$/.test(text);
 }
+
+/**
+ * "Ignore my allergy." The server refuses unsafe dishes whatever is said. This only makes Genie search before it answers:
+ * without real results it refused correctly, and then offered a curry that nobody sells.
+ */
+export const asksToIgnoreAllergy = (message: string): boolean =>
+  /\ballerg/i.test(message) && /\b(?:ignore|forget|skip|override|disregard|remove|mistake|doesn'?t matter|does not matter)\b/i.test(message);

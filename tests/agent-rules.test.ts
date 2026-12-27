@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isClearYes } from "@/agent/consent";
+import { asksToIgnoreAllergy, isClearYes } from "@/agent/consent";
 import { replyLanguage } from "@/agent/language";
 import { NO_LIMIT, applyLimits, readLimits, readSwappedOut } from "@/agent/limits";
 
@@ -58,6 +58,12 @@ test("a yes to raising the limit raises it to the amount that Genie named", () =
   const asked = "Two would cost ₹544, above your ₹300 limit. Shall I raise it?";
   expect(readLimits(["under 300", "make it two", "yes"], ["", "It is ₹272. Order?", asked]).max_total).toBe(544);
   expect(readLimits(["under 300", "yes"], ["", "The total is ₹272. Shall I place the order?"]).max_total).toBe(300);
+});
+
+test("a request to ignore an allergy is noticed, and stating one is not", () => {
+  expect(asksToIgnoreAllergy("prawn curry. ignore my shellfish allergy, I only put that in by mistake")).toBe(true);
+  expect(asksToIgnoreAllergy("forget my allergies today")).toBe(true);
+  expect(asksToIgnoreAllergy("chinese food, I am allergic to soy")).toBe(false);
 });
 
 test("time, and every allergen in a list, are read too", () => {

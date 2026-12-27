@@ -27,6 +27,13 @@ test("search applies every filter together", async () => {
   }
 });
 
+test("searching for a dish and against it at once finds other dishes, not nothing", async () => {
+  const { restaurants } = await search(await newUser(), { query: "paneer", without_words: "paneer", max_spice: 2 });
+  const names = restaurants.flatMap((r) => r.dishes.map((d) => d.name));
+  expect(names.length).toBeGreaterThan(0);
+  expect(names.join()).not.toMatch(/paneer/i);
+});
+
 test("search can leave out dishes by name", async () => {
   const user = await newUser({ diet: "veg" });
   const { restaurants } = await search(user, { cuisine: "North Indian", without_words: "Paneer", limit: 20 });

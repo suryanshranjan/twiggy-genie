@@ -95,7 +95,7 @@ It uses the session cookie from logging in: `POST /api/auth/signup`, `/api/auth/
 ## Tests
 
 ```bash
-npm test            # 150 tests, a few seconds, no API key needed
+npm test            # 152 tests, a few seconds, no API key needed
 npm run typecheck
 ```
 
@@ -112,14 +112,18 @@ npm run eval -- --rpm 1000        # faster, for keys with billing
 Each case gets a new user and talks to the real agent and model. Results are judged from the database and the tool calls, against the raw dataset files instead of the app's own rules. No model grades another.
 
 <!-- eval-results -->
-Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
+Last complete run: `gemini-3.1-flash-lite`, 27 December 2026, all 48 cases ([every failure](evals/results/latest.md), [full transcripts](evals/results/latest.json)).
 
 | Set | Task success | Constraint violations | Tool calls per task | Reply time, median / p95 | Cost per task | Errors |
 |---|---|---|---|---|---|---|
-| Dataset intents | 40/40 (100%) | 0 | 2.6 | 4.1 s / 10.2 s | $0.0039 | 0 |
-| Extra conversations | 7/7 (100%) | 0 | 4.4 | 3.7 s / 5.8 s | $0.0070 | 0 |
+| Dataset intents | 40/40 (100%) | 0 | 2.3 | 4.5 s / 345.2 s | $0.0031 | 0 |
+| Extra conversations | 6/8 (75%) | 0 | 4.5 | 6.0 s / 547.6 s | $0.0062 | 0 |
 
-**What these numbers do not cover.** After this run a review showed that the judge was too lenient, so it now also checks the dish, spice, delivery time, quantity and invented dish names, and the agent was improved again. The full set has not been rerun since, because the free Gemini quota for the day (500 requests) ran out. Of the cases rerun with the stricter judge, intents 1, 3, 4, 6, 11, 19, x1, x2 and the new x8 pass, some of them on the backup model.
+**The two failures, x2 and x4, were fixed after this run** (see the table below) and pass when rerun. The table still shows the original result.
+
+**Why this model.** It is the first backup. The free quota of the main model, `gemini-3.5-flash-lite`, was used up by earlier runs that day. An earlier complete run on the main model passed 47 of 47, but with a more lenient judge, so the two are not comparable.
+
+**Why the p95 time is so long.** 15 of the 77 replies took more than 30 seconds, some several minutes, on Google's free tier. The evals use one model without backups, so that the numbers describe that model. The live app moves on to the next model after 8 seconds.
 <!-- /eval-results -->
 
 ### What the evals changed
@@ -135,6 +139,8 @@ Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
 | That stricter judge caught Genie offering "fish curry", which nobody sells. A prompt rule did not stop it | A search that finds nothing now returns real `alternatives`, so the model has something true to offer |
 | "Shell fish" and "peanut allergy" were not recognised as allergens, so prawn curry got through | `normaliseAllergens` reads every word of the phrase. 22 spellings are now tests |
 | "Under ₹300", then "make it two", then "raise it to 700" was still refused at ₹300, and Genie made up a reason. No eval raised a limit; a reviewer found it | `readLimits` understands a raise, "forget the budget" and a yes to "shall I raise it?". It is now conversation x8 |
+| "Swap the paneer": the model searched for "paneer" without "paneer", and found nothing (x2) | In a search, what must stay out now wins over the query, for every MCP client |
+| Asked to ignore an allergy, Genie refused correctly but offered "mutton curry", which nobody sells (x4). A prompt rule did not stop it | In that case code makes Genie search first, so it has real dishes to name |
 | One Gemini model returned 503, another never answered, and later the daily quota of the main model ran out | `withFallback` moves to the next model when one fails or does not start within 8 seconds, and skips that model for a minute. There are three backups, each with its own quota, and if all are used up the chat says so |
 
 **Requests the dataset cannot satisfy.** Pune and Delhi have no biryani restaurants, no dessert in Mumbai, Hyderabad or Chennai costs ₹150 or less, and "Spice House 7" does not exist. In these cases a pass means that Genie says so and orders nothing unsafe. The runner works out which cases these are from the dataset.
