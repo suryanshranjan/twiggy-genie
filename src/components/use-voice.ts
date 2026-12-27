@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 interface Recognition {
   lang: string; interimResults: boolean;
   onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
-  onend: () => void;
+  onend: (() => void) | null;
   start(): void; stop(): void;
 }
 type Voices = { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
@@ -20,7 +20,11 @@ export function useVoice(onHeard: (text: string) => void) {
 
   useEffect(() => {
     setSupported(Boolean(recogniser()));
-    return () => { current.current?.stop(); speechSynthesis?.cancel(); };
+    return () => {
+      if (current.current) current.current.onend = null; // the page is closing, so send nothing
+      current.current?.stop();
+      speechSynthesis?.cancel();
+    };
   }, []);
 
   function toggle() {
@@ -31,8 +35,13 @@ export function useVoice(onHeard: (text: string) => void) {
     const recognition = new Recogniser();
     recognition.lang = "en-IN";
     recognition.interimResults = false;
-    recognition.onresult = ({ results }) => onHeard(results[0][0].transcript);
-    recognition.onend = () => setListening(false);
+    // Phones report one sentence many times while it grows ("hi", "hi there", ...). Keep the newest and send it once, at the end.
+    let heard = "";
+    recognition.onresult = ({ results }) => { heard = results[results.length - 1][0].transcript; };
+    recognition.onend = () => {
+      setListening(false);
+      if (heard) onHeard(heard);
+    };
     current.current = recognition;
     recognition.start();
     setListening(true);

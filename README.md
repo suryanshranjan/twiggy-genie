@@ -152,7 +152,7 @@ Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
 | G2 | "My usual", from past orders | Done |
 | G3 | Live order tracking in the chat over SSE | Done |
 | Bonus | Hinglish, suggestions by time of day and weather | Done |
-| Bonus | Voice in and out (Chrome, Edge, Safari) | Built, not yet tested with a real microphone |
+| Bonus | Voice in and out (Chrome, Edge, Safari) | Done. Real use on a microphone showed one sentence being sent five times as it grew; it is now sent once, when the speaker stops |
 | Bonus | Group orders | Not built |
 
 ## Decisions worth knowing

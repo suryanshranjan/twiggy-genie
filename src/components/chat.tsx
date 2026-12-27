@@ -19,6 +19,7 @@ export function Chat({ user, chat, starters }: Props) {
   const [draft, setDraft] = useState("");
   const { refresh: refreshCart } = useCart();
   const spoke = useRef(false); // answer aloud only when the user asked aloud
+  const sending = useRef(false); // a ref changes at once, so two quick sends cannot both get through
   const end = useRef<HTMLDivElement>(null);
 
   // The server keeps the history, so only the new text is sent.
@@ -33,9 +34,10 @@ export function Chat({ user, chat, starters }: Props) {
   const busy = status === "submitted" || status === "streaming";
 
   const send = (text: string, aloud = false) => {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || sending.current) return;
+    sending.current = true;
     spoke.current = aloud;
-    sendMessage({ text: text.trim() });
+    sendMessage({ text: text.trim() }).finally(() => { sending.current = false; });
     setDraft("");
   };
   const voice = useVoice((heard) => send(heard, true));
