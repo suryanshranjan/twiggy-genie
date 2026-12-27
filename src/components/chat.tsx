@@ -47,7 +47,7 @@ export function Chat({ user, chat, starters }: Props) {
   // Refresh the cart as each tool finishes, not only at the end of the reply.
   const finishedTools = messages.at(-1)?.parts.filter((p) => p.type === "dynamic-tool" && p.state === "output-available").length ?? 0;
   useEffect(() => { if (finishedTools > 0) refreshCart(); }, [refreshCart, finishedTools]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, error]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, error, voice.problem]);
 
   async function newChat() {
     await api("/api/chat", "PUT");
@@ -78,11 +78,12 @@ export function Chat({ user, chat, starters }: Props) {
         ))}
         {status === "submitted" && <p className="note">Genie is thinking…</p>}
         {error && <p className="problem" role="alert">{error.message.startsWith("{") ? JSON.parse(error.message).message : error.message}</p>}
+        {voice.problem && <p className="problem" role="alert">{voice.problem}</p>}
         <div ref={end} />
       </div>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Something spicy under ₹300…" aria-label="Message to Genie" maxLength={1000} autoFocus />
-        {voice.supported && <button type="button" aria-pressed={voice.listening} onClick={voice.toggle} disabled={busy}>{voice.listening ? "Listening…" : "Speak"}</button>}
+        <input value={voice.listening ? voice.hearing : draft} readOnly={voice.listening} onChange={(e) => setDraft(e.target.value)} placeholder={voice.listening ? "Speak now…" : "Something spicy under ₹300…"} aria-label="Message to Genie" maxLength={1000} autoFocus />
+        {voice.supported && <button type="button" aria-pressed={voice.listening} onClick={voice.toggle} disabled={busy}>{voice.listening ? "Stop" : "Speak"}</button>}
         <button className="primary" disabled={busy || !draft.trim()}>Send</button>
       </form>
     </div>

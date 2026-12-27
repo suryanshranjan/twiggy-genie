@@ -159,7 +159,7 @@ Last complete run: `gemini-3.1-flash-lite`, 27 December 2026, all 48 cases ([eve
 | G2 | "My usual", from past orders | Done |
 | G3 | Live order tracking in the chat over SSE | Done |
 | Bonus | Hinglish, suggestions by time of day and weather | Done |
-| Bonus | Voice in and out (Chrome, Edge, Safari) | Done. Real use on a microphone showed one sentence being sent five times as it grew; it is now sent once, when the speaker stops |
+| Bonus | Voice in and out (Chrome, Edge, Safari) | Done. Real use on a microphone showed one sentence being sent five times as it grew; it is now sent once, after a short silence, and a blocked microphone is explained |
 | Bonus | Group orders with a shared link | Done. Press *Order with friends* under the cart. Friends log in and add dishes; only the host can remove them and order |
 
 ## Decisions worth knowing
