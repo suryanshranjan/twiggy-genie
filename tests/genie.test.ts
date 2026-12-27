@@ -1,10 +1,10 @@
 // Runs the real agent loop with a scripted model that misbehaves on purpose. The guardrails must hold anyway.
-import { simulateReadableStream } from "ai";
+import { APICallError, RetryError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { expect, test } from "vitest";
 import { latestChat } from "@/agent/chats";
 import { replyTo } from "@/agent/genie";
-import { withFallback } from "@/agent/model";
+import { explainFailure, withFallback } from "@/agent/model";
 import { listOrders } from "@/commerce/orders";
 import type { User } from "@/commerce/users";
 import { findDishes, newUser } from "./helpers";
@@ -105,4 +105,11 @@ test("a model that is overloaded or hangs is replaced by the backup", async () =
     for await (const chunk of stream) if (chunk.type === "text-delta") reply += chunk.delta;
     expect(reply).toBe("Hi there.");
   }
+});
+
+test("a used-up Gemini quota is explained, also after retries", () => {
+  const quota = new APICallError({ message: "quota", url: "", requestBodyValues: {}, statusCode: 429 });
+  const retried = new RetryError({ message: "gave up", reason: "maxRetriesExceeded", errors: [quota] });
+  for (const error of [quota, retried]) expect(explainFailure(error)).toContain("Google Gemini, which has reached its request limit");
+  expect(explainFailure(new Error("secret detail"))).toBe("Genie could not finish that reply. Your cart is saved, so please try again.");
 });

@@ -1,11 +1,11 @@
 import { google } from "@ai-sdk/google";
-import { wrapLanguageModel, type LanguageModel } from "ai";
+import { APICallError, RetryError, wrapLanguageModel, type LanguageModel } from "ai";
 
 type Model = Exclude<LanguageModel, string>;
 
 export const MODEL_ID = process.env.GENIE_MODEL ?? "gemini-3.5-flash-lite";
 // Tried in this order if the main model fails. Each has its own quota, so one running out does not stop the chat.
-const BACKUP_IDS = ["gemini-3.1-flash-lite", "gemini-3.6-flash"];
+const BACKUP_IDS = ["gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.6-flash"];
 const START_WITHIN_MS = 15_000;
 
 /**
@@ -34,6 +34,14 @@ export function withFallback(main: Model, backup: Model, startWithinMs = START_W
       },
     },
   });
+}
+
+/** What to tell the user when no model could answer. A used-up quota is named, so it is not mistaken for a broken app. */
+export function explainFailure(error: unknown): string {
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  return APICallError.isInstance(cause) && cause.statusCode === 429
+    ? "Genie runs on Google Gemini, which has reached its request limit for the moment. Please try again in a minute. Your cart is saved, and you can still order from the Restaurants page."
+    : "Genie could not finish that reply. Your cart is saved, so please try again.";
 }
 
 export const genieModel = (): Model => [MODEL_ID, ...BACKUP_IDS].map((id): Model => google(id)).reduceRight((backup, main) => withFallback(main, backup));

@@ -7,7 +7,7 @@ import { openChat, saveChat } from "./chats";
 import { isClearYes } from "./consent";
 import { replyLanguage } from "./language";
 import { readLimits, readSwappedOut } from "./limits";
-import { genieModel } from "./model";
+import { explainFailure, genieModel } from "./model";
 import { buildPrompt } from "./prompt";
 import { connectTools, pendingConfirmation } from "./tools";
 
@@ -60,7 +60,7 @@ export async function replyTo(user: User, chatId: string, text: string, { model 
     generateMessageId: () => crypto.randomUUID(),
     onError: (error) => {
       console.error("Genie failed:", error instanceof Error ? error.message : error);
-      return "Genie could not finish that reply. Your cart is saved, so please try again.";
+      return explainFailure(error);
     },
     onEnd: async ({ messages: updated }) => {
       await saveChat(chatId, updated, pendingConfirmation(calls));
