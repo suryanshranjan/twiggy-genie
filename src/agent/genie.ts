@@ -1,15 +1,15 @@
-import { google } from "@ai-sdk/google";
 import { convertToModelMessages, isStepCount, streamText, toUIMessageStream, type LanguageModel, type UIMessage } from "ai";
 import { viewCart } from "@/commerce/cart";
+import { cuisinesIn } from "@/commerce/catalog";
 import { listOrders } from "@/commerce/orders";
 import type { User } from "@/commerce/users";
 import { openChat, saveChat } from "./chats";
 import { isClearYes } from "./consent";
-import { readLimits } from "./limits";
+import { readLimits, readSwappedOut } from "./limits";
+import { genieModel } from "./model";
 import { buildPrompt } from "./prompt";
 import { connectTools, pendingConfirmation } from "./tools";
 
-export const MODEL_ID = process.env.GENIE_MODEL ?? "gemini-3.8-flash";
 const MAX_STEPS = 10;
 const HISTORY = 30; // messages sent to the model; older ones stay in the database
 
@@ -19,21 +19,22 @@ const HISTORY = 30; // messages sent to the model; older ones stay in the databa
  * Whether an order can be placed is decided here, before the model runs. place_order is offered only when
  * the previous reply ended with a preview and this message is a clear yes. Otherwise the model has no such tool.
  */
-export async function replyTo(user: User, chatId: string, text: string, model: LanguageModel = google(MODEL_ID)) {
+export async function replyTo(user: User, chatId: string, text: string, model: LanguageModel = genieModel()) {
   const chat = await openChat(user.id, chatId);
   const messages: UIMessage[] = [...chat.messages, { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text }] }];
   await saveChat(chatId, messages, null); // keeps the user's message even if the model fails
 
   const confirmedId = isClearYes(text) ? chat.pending : null;
-  const [cart, pastOrders, connection] = await Promise.all([
-    viewCart(user), listOrders(user, 5), connectTools(user, readLimits(currentOrderTexts(messages)), confirmedId),
+  const [cart, pastOrders, cuisines, connection] = await Promise.all([
+    viewCart(user), listOrders(user, 5), cuisinesIn(user.city),
+    connectTools(user, readLimits(currentOrderTexts(messages)), readSwappedOut(text), confirmedId),
   ]);
   const { tools, calls, close } = connection;
   const withoutPlacing = Object.keys(tools).filter((name) => name !== "place_order");
 
   const result = streamText({
     model,
-    instructions: buildPrompt({ user, cart, pastOrders, now: new Date(), mayPlace: confirmedId !== null }),
+    instructions: buildPrompt({ user, cart, pastOrders, cuisines, now: new Date(), mayPlace: confirmedId !== null }),
     messages: await convertToModelMessages(recent(messages), { ignoreIncompleteToolCalls: true }),
     tools,
     activeTools: withoutPlacing,
@@ -43,7 +44,7 @@ export async function replyTo(user: User, chatId: string, text: string, model: L
         : { activeTools: withoutPlacing, toolChoice: "auto" },
     stopWhen: isStepCount(MAX_STEPS),
     temperature: 0.2,
-    maxRetries: 3,
+    maxRetries: 2,
   });
 
   const stream = toUIMessageStream({
@@ -51,7 +52,7 @@ export async function replyTo(user: User, chatId: string, text: string, model: L
     originalMessages: messages,
     generateMessageId: () => crypto.randomUUID(),
     onError: (error) => {
-      console.error(error);
+      console.error("Genie failed:", error instanceof Error ? error.message : error);
       return "Genie could not finish that reply. Your cart is saved, so please try again.";
     },
     onEnd: async ({ messages: updated }) => {

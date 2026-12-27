@@ -4,6 +4,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { expect, test } from "vitest";
 import { latestChat } from "@/agent/chats";
 import { replyTo } from "@/agent/genie";
+import { withFallback } from "@/agent/model";
 import { listOrders } from "@/commerce/orders";
 import type { User } from "@/commerce/users";
 import { findDishes, newUser } from "./helpers";
@@ -90,4 +91,18 @@ test("limits from the user's words reach the server even if the model leaves the
 test("one user cannot open another user's chat", async () => {
   const chat = await latestChat((await newUser()).id);
   await expect(replyTo(await newUser(), chat.id, "hi", scripted([]).model)).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+test("a model that is overloaded or hangs is replaced by the backup", async () => {
+  const overloaded = new MockLanguageModelV4({ doStream: async () => { throw new Error("503"); } });
+  const stuck = new MockLanguageModelV4({
+    doStream: ({ abortSignal }) => new Promise((_, reject) => abortSignal?.addEventListener("abort", () => reject(abortSignal.reason))),
+  });
+  for (const main of [overloaded, stuck]) {
+    const user = await newUser();
+    const { stream } = await replyTo(user, (await latestChat(user.id)).id, "hello", withFallback(main, scripted(["Hi there."]).model, 50));
+    let reply = "";
+    for await (const chunk of stream) if (chunk.type === "text-delta") reply += chunk.delta;
+    expect(reply).toBe("Hi there.");
+  }
 });

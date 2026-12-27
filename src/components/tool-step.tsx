@@ -13,7 +13,7 @@ function summarise(tool: string, input: Data, output: Data | undefined): string 
     case "search_restaurants": {
       input = output.applied_filters; // what was enforced, including limits the code added
       const filters = [
-        input.query && `“${input.query}”`, input.cuisine, output.applied_rules.diet !== "nonveg" && output.applied_rules.diet, input.max_price && `up to ₹${input.max_price}`,
+        input.query && `“${input.query}”`, input.without_words && `not ${input.without_words}`, input.cuisine, output.applied_rules.diet !== "nonveg" && output.applied_rules.diet, input.max_price && `up to ₹${input.max_price}`,
         input.max_eta_minutes && `within ${input.max_eta_minutes} min`, input.min_spice && `spice ${input.min_spice}+`, input.max_spice !== undefined && `spice up to ${input.max_spice}`,
         output.applied_rules.allergens.length > 0 && `no ${output.applied_rules.allergens.join(", ").replace(/_/g, " ")}`,
       ].filter(Boolean).join(", ");

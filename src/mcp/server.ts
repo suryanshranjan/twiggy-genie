@@ -66,6 +66,7 @@ export function createTwiggyServer(user: User): McpServer {
     description: "Find open restaurants in the user's city with dishes they can eat. Use this for any craving, cuisine, dish or restaurant name. Results already respect the user's diet and allergens; hidden_for_safety counts matches that were left out.",
     inputSchema: {
       query: z.string().max(100).optional().describe('Words from a dish or restaurant name, for example "paneer biryani". Every word must match, so leave out words like "spicy" or "cheap" and use the filters.'),
+      without_words: z.string().max(100).optional().describe('Words the dish name must not contain. For "swap the paneer" pass "paneer".'),
       cuisine: z.enum(["Biryani", "Chinese", "Desserts", "Healthy", "North Indian", "Seafood", "South Indian", "Street Food"]).optional(),
       veg_only: z.boolean().optional(),
       diet: diet.optional(), exclude_allergens: avoid.optional(),

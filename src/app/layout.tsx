@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: "Genie by Twiggy",
   description: "Order food by saying what you feel like eating.",
 };
-export const viewport: Viewport = { themeColor: "#14532f" };
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

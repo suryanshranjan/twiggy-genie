@@ -30,8 +30,15 @@ export async function getDish(id: string, db?: Queryable): Promise<Dish> {
   return row;
 }
 
+/** Cuisines with at least one open restaurant in this city. Not every city has all of them. */
+export async function cuisinesIn(city: string): Promise<string[]> {
+  const rows = await (await getDb()).query<{ cuisine: string }>(
+    "SELECT DISTINCT cuisine FROM restaurants WHERE city = $1 AND is_open ORDER BY cuisine", [city]);
+  return rows.map((r) => r.cuisine);
+}
+
 export interface SearchFilters {
-  query?: string; cuisine?: string; veg_only?: boolean; diet?: Diet; exclude_allergens?: string[];
+  query?: string; without_words?: string; cuisine?: string; veg_only?: boolean; diet?: Diet; exclude_allergens?: string[];
   max_price?: number; min_rating?: number; max_eta_minutes?: number;
   min_spice?: number; max_spice?: number;
   sort_by?: "rating" | "eta" | "price"; include_closed?: boolean; limit?: number;
@@ -62,6 +69,7 @@ export async function search(user: User, filters: SearchFilters) {
   ]);
 
   const wanted = words(filters.query ?? "");
+  const unwanted = words(filters.without_words ?? "");
   const blocked = { by_allergen: 0, by_diet: 0, examples: [] as string[] };
   const found = restaurants.flatMap((restaurant) => {
     const travel = travelMinutes(restaurant, user);
@@ -69,6 +77,7 @@ export async function search(user: User, filters: SearchFilters) {
       if (dish.restaurant_id !== restaurant.id) return false;
       const haystack = words(`${dish.name} ${restaurant.name} ${restaurant.cuisine}`);
       if (!wanted.every((w) => haystack.includes(w))) return false;
+      if (unwanted.length > 0 && unwanted.every((w) => words(dish.name).includes(w))) return false;
       if (dish.prep_minutes + travel > (filters.max_eta_minutes ?? Infinity)) return false;
       const problem = whyUnsafe(dish, rules);
       if (!problem) return true;

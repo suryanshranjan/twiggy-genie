@@ -111,6 +111,7 @@ This choice is the model's. It is a matter of taste rather than safety, so it is
 | Limits read with regular expressions | Asking the model | Predictable and testable. It misses unusual phrasing, where the model can still pass the limit itself |
 | Strict "yes" detection | Asking the model | "Yes but make it two" never orders. Sometimes the user has to repeat a plain yes |
 | Dishes filtered in JavaScript after a query by city | All in SQL | Keeps the safety rules in one function. Fine for 500 dishes per city; at 50,000, diet and allergens should move into SQL too |
+| A fast, small model with a larger backup | One larger model | Replies in about 2 seconds instead of 10, and an overloaded model does not take the app down. The rules are in code, so a smaller model is not a safety risk |
 | Bearer tokens created by us | OAuth | Enough for the brief and for Cursor. Claude's own connector screen would need OAuth |
 
 ## What I would do next

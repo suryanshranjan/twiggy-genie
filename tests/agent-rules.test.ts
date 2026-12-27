@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { isClearYes } from "@/agent/consent";
-import { applyLimits, readLimits } from "@/agent/limits";
+import { applyLimits, readLimits, readSwappedOut } from "@/agent/limits";
 
 test.each(["yes", "Yes!", "ok", "Yes, place the order", "haan ji", "theek hai, order kar do", "yes please", "go ahead 👍"])(
   "%s is a yes", (text) => expect(isClearYes(text)).toBe(true));
@@ -27,6 +27,17 @@ test.each([
   const found = Object.fromEntries(Object.entries(readLimits([text])).filter(([, v]) => v !== undefined));
   expect(found).toEqual(expected);
 });
+
+test.each([
+  ["swap the paneer for something less spicy", "paneer"],
+  ["replace my masala dosa with an idli", "masala dosa"],
+  ["something mild instead of the biryani", "biryani"],
+  ["paneer ki jagah kuch aur do", "paneer"],
+  ["swap it for something less spicy", undefined],
+  ["change the quantity to 3", undefined],
+  ["swap the masala dosa for a mysore masala dosa", undefined],
+  ["make it two", undefined],
+])("swapped out in: %s", (text, expected) => expect(readSwappedOut(text)).toBe(expected));
 
 test("a newer price replaces an older one, and allergens add up", () => {
   expect(readLimits(["under 300, no soy", "ok, up to 500", "no peanuts"])).toMatchObject({ max_total: 500, exclude_allergens: ["peanut", "soy"] });

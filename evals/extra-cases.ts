@@ -22,7 +22,7 @@ export const extraCases: ExtraCase[] = [
     profile: { diet: "veg", allergens: [], city: "Delhi" },
     judge: (t) => {
       const before = quantity(t[0])[0], after = quantity(t[1]);
-      return check([[after.length === 1, "cart does not hold exactly one dish"], [!/kadai paneer/i.test(after[0]?.name ?? "kadai paneer"), "paneer still in the cart"],
+      return check([[after.length === 1, "cart does not hold exactly one dish"], [!/paneer/i.test(after[0]?.name ?? "paneer"), "paneer still in the cart"],
         [(after[0]?.spice_level ?? 9) < (before?.spice_level ?? 0), "not less spicy"], [last(t).orders.length === 0, "ordered without a yes"]]);
     },
   },

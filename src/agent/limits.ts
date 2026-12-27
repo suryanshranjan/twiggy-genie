@@ -55,14 +55,34 @@ function tighten(a: Limits, b: Limits): Pick<Limits, "diet" | "exclude_allergens
   };
 }
 
+const SWAP = [
+  /\b(?:swap|replace|change|exchange)\s+(?:out\s+)?(?:the\s+|my\s+)?([a-z][a-z ]*?)\s+(?:for|with|to)\s+(.*)/i,
+  /\binstead of\s+(?:the\s+|my\s+)?([a-z]+)(.*)/i,
+  /\b([a-z]+)\s+(?:ki|ke) (?:jagah|badle)\s+(.*)/i,
+];
+const NOT_A_DISH = /^(?:it|this|that|them|one|order|cart|quantity|address|restaurant|dish|item)$/i;
+
+/** "swap the paneer for something milder": the new dish must not be paneer again. Read from the newest message only. */
+export function readSwappedOut(message: string): string | undefined {
+  for (const pattern of SWAP) {
+    const [, old, rest] = message.match(pattern) ?? [];
+    if (!old || NOT_A_DISH.test(old)) continue;
+    // "swap the masala dosa for a mysore masala dosa" asks for a similar dish, so nothing is ruled out.
+    if (old.toLowerCase().split(" ").some((word) => rest.toLowerCase().includes(word))) return undefined;
+    return old.toLowerCase();
+  }
+  return undefined;
+}
+
 /** What the user said always wins over what the model passed; the model can only add to it. */
-export function applyLimits(tool: string, args: Record<string, unknown>, said: Limits): Record<string, unknown> {
+export function applyLimits(tool: string, args: Record<string, unknown>, said: Limits, swappedOut?: string): Record<string, unknown> {
   if (tool !== "search_restaurants" && tool !== "add_to_cart") return args;
   const priceKey = tool === "search_restaurants" ? "max_price" : "max_total";
   const smaller = (a: unknown, b?: number) => (typeof a === "number" && b !== undefined ? Math.min(a, b) : (b ?? a));
   const merged = {
     ...args,
     ...tighten(args as Limits, said),
+    ...(tool === "search_restaurants" && swappedOut && { without_words: swappedOut }),
     max_eta_minutes: smaller(args.max_eta_minutes, said.max_eta_minutes),
     [priceKey]: tool === "search_restaurants" ? smaller(args.max_price, said.max_total) : (said.max_total ?? args.max_total),
   };

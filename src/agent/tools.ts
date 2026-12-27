@@ -14,10 +14,10 @@ export interface ToolCallRecord { tool: string; input: Record<string, unknown>; 
  * which saves a network round trip per call but runs the same tools, schemas and checks.
  *
  * Two arguments are not left to the model:
- *  - the limits the user stated are added to every search and cart change;
+ *  - the limits the user stated, and a dish they are swapping out, are added to searches and cart changes;
  *  - place_order always uses the confirmation the user just said yes to.
  */
-export async function connectTools(user: User, limits: Limits, confirmedId: string | null) {
+export async function connectTools(user: User, limits: Limits, swappedOut: string | undefined, confirmedId: string | null) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "genie", version: "1.0.0" });
   await createTwiggyServer(user).connect(serverSide);
@@ -32,7 +32,7 @@ export async function connectTools(user: User, limits: Limits, confirmedId: stri
       execute: async (rawInput) => {
         const input = name === "place_order"
           ? { confirmation_id: confirmedId ?? "" }
-          : applyLimits(name, (rawInput ?? {}) as Record<string, unknown>, limits);
+          : applyLimits(name, (rawInput ?? {}) as Record<string, unknown>, limits, swappedOut);
         const result = (await client.callTool({ name, arguments: input })) as CallToolResult;
         const text = result.content[0]?.type === "text" ? result.content[0].text : "";
         const output = readJson(text);

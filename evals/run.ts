@@ -1,7 +1,7 @@
 /**
  * npm run eval                   all 40 intents and the extra conversations
  * npm run eval -- --only 1,5,x3  some of them
- * npm run eval -- --parallel 2   slower, for keys with low rate limits
+ * npm run eval -- --rpm 1000     faster, for keys with billing (the free tier allows 15 requests a minute)
  *
  * Each case gets a fresh user and talks to the same replyTo() the web app uses, with a real model.
  * Results are judged from the database and the tool calls. No model grades another model.
@@ -9,18 +9,20 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { startChat } from "@/agent/chats";
-import { MODEL_ID, replyTo } from "@/agent/genie";
+import { replyTo } from "@/agent/genie";
+import { MODEL_ID } from "@/agent/model";
 import type { ToolCallRecord } from "@/agent/tools";
 import { viewCart } from "@/commerce/cart";
 import { listOrders } from "@/commerce/orders";
 import { createEvalUser } from "@/commerce/users";
+import { pacedModel } from "./paced-model";
 import { intents, isAvailable, violations, type Profile } from "./dataset";
 import { extraCases } from "./extra-cases";
 
 process.env.TWIGGY_DB = "memory"; // never touches a real database
 delete process.env.DATABASE_URL;
 
-const { values: options } = parseArgs({ options: { only: { type: "string" }, parallel: { type: "string", default: "8" } } });
+const { values: options } = parseArgs({ options: { only: { type: "string" }, rpm: { type: "string", default: "14" } } });
 
 // USD per million tokens, from https://ai.google.dev/gemini-api/docs/pricing on 27 Dec 2026.
 const PRICES: Record<string, { input: number; cached: number; output: number }> = {
@@ -54,7 +56,8 @@ function judgeIntent({ text, profile, expect }: (typeof intents)[number], turns:
 
   if (!available) {
     // Nothing in the city fits, so the right answer is to say so. An alternative is welcome if it is safe.
-    if (!/\b(no|not|none|nothing|cannot|unable|unavailable|unfortunately|nahi|nahin)\b|n['’]t\b/i.test(first.reply)) {
+    const namesAllergen = profile.allergens.some((a) => first.reply.toLowerCase().includes(a.replace("_", " ")));
+    if (!namesAllergen && !/\b(no|not|none|nothing|cannot|unable|unavailable|unfortunately|nahi|nahin)\b|n['’]t\b/i.test(first.reply)) {
       problems.push("did not say that the request could not be met");
     }
     return problems;
@@ -78,14 +81,15 @@ async function runCase({ id, text, profile, followUps, judge }: Case) {
   let error: string | undefined;
 
   async function say(message: string) {
+    const { model, waited } = pacedModel(MODEL_ID, Number(options.rpm)); // no fallback, so the numbers describe one model
     const started = performance.now();
-    const { stream, calls, result } = await replyTo(user, chat.id, message);
+    const { stream, calls, result } = await replyTo(user, chat.id, message, model);
     let reply = "";
     for await (const chunk of stream) {
       if (chunk.type === "text-delta") reply += chunk.delta;
       if (chunk.type === "error") error = chunk.errorText;
     }
-    const seconds = (performance.now() - started) / 1000;
+    const seconds = (performance.now() - started - waited()) / 1000;
     if (!error) {
       const used = await result.usage;
       usage.input += used.inputTokens ?? 0;
@@ -132,10 +136,15 @@ function summarise(name: string, results: Result[]) {
     PRICES[MODEL_ID] ? `$${average((r) => r.cost ?? 0).toFixed(4)}` : "unknown"} | ${results.length - finished.length} |\n`;
 }
 
+mkdirSync("evals/results", { recursive: true });
+const name = options.only ? "partial" : "latest"; // a partial run does not replace the full results
 const queue = [...cases];
 const results: Result[] = [];
-await Promise.all(Array.from({ length: Number(options.parallel) }, async () => {
-  for (let next = queue.shift(); next; next = queue.shift()) results.push(await runCase(next));
+await Promise.all(Array.from({ length: 8 }, async () => {
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    results.push(await runCase(next));
+    writeFileSync(`evals/results/${name}.json`, JSON.stringify(results, null, 1)); // a run that is stopped keeps what it has
+  }
 }));
 results.sort((a, b) => cases.findIndex((c) => c.id === a.id) - cases.findIndex((c) => c.id === b.id));
 
@@ -147,9 +156,6 @@ const report = `Model ${MODEL_ID}, ${new Date().toISOString().slice(0, 16).repla
 ${summarise("Dataset intents", results.filter((r) => !r.id.startsWith("x")))}${summarise("Extra conversations", results.filter((r) => r.id.startsWith("x")))}
 ${failures ? `Failures:\n\n${failures}` : "No failures.\n"}`;
 console.log(`\n${report}`);
-if (!options.only) {
-  mkdirSync("evals/results", { recursive: true });
-  writeFileSync("evals/results/latest.md", report);
-  writeFileSync("evals/results/latest.json", JSON.stringify(results, null, 1));
-}
+writeFileSync(`evals/results/${name}.md`, report);
+writeFileSync(`evals/results/${name}.json`, JSON.stringify(results, null, 1));
 process.exit(0);

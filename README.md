@@ -14,7 +14,7 @@ One Next.js app holds three pieces:
 
 How it fits together, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Live app:** not deployed yet
+**Live app:** https://twiggy-genie-ten-flax.vercel.app (MCP endpoint: `https://twiggy-genie-ten-flax.vercel.app/mcp`)
 
 ## Run it
 
@@ -46,7 +46,7 @@ The password for all three is `twiggy-demo`.
 **Get a token.** Either log in, open your profile and choose *Create an access token*, or create a fresh test user:
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie-ten-flax.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_..."}
@@ -57,19 +57,19 @@ curl -X POST http://localhost:3000/api/eval/token \
 **Cursor** (`.cursor/mcp.json`):
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "http://localhost:3000/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-ten-flax.vercel.app/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`), which reaches servers that use a header token through `mcp-remote`:
 
 ```json
-{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer twg_..." } } } }
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "https://twiggy-genie-ten-flax.vercel.app/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer twg_..." } } } }
 ```
 
 **MCP Inspector:**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-ten-flax.vercel.app/mcp --transport http \
   --header "Authorization: Bearer twg_..." --method tools/list
 ```
 
@@ -93,7 +93,7 @@ It uses the session cookie from logging in: `POST /api/auth/signup`, `/api/auth/
 ## Tests
 
 ```bash
-npm test            # 71 tests, a few seconds, no API key needed
+npm test            # 81 tests, a few seconds, no API key needed
 npm run typecheck
 ```
 
@@ -104,7 +104,7 @@ They cover the diet and allergen rules, carts, the order lifecycle, every way a 
 ```bash
 npm run eval                      # 40 dataset intents and 7 extra conversations
 npm run eval -- --only 1,5,x3     # some of them
-npm run eval -- --parallel 2      # for keys with low rate limits
+npm run eval -- --rpm 1000        # faster, for keys with billing
 ```
 
 Each case gets a new user and talks to the real agent and model. Results are judged from the database and the tool calls, against the raw dataset files instead of the app's own rules. No model grades another.
@@ -112,6 +112,16 @@ Each case gets a new user and talks to the real agent and model. Results are jud
 <!-- eval-results -->
 Not run yet.
 <!-- /eval-results -->
+
+### What the evals changed
+
+| Found | Changed |
+|---|---|
+| "Jain food, gluten free" got a question back, although it says enough to act on | The prompt now counts a kind of food as something to search for, and says that acting means going all the way to a preview |
+| Genie offered biryani in Delhi, where no restaurant serves it. The case still passed; reading the reply showed it | The prompt lists the cuisines that are really open in the user's city |
+| "I want prawn curry" with a shellfish allergy was marked as a failure, but the reply was right: "contains shellfish, which you avoid" | The judge was wrong, not Genie. It now accepts a reply that names the allergen |
+| "Swap the paneer for something less spicy" got a milder paneer. A first fix in the prompt changed only which paneer, and a loose check called that a pass | `search_restaurants` got a `without_words` filter. The model used it only sometimes, so code now fills it in from the user's words. The check rejects any paneer |
+| One Gemini model returned 503 and another never answered | `withFallback` switches to a second model when the first fails or does not start within 15 seconds |
 
 **Requests the dataset cannot satisfy.** Pune and Delhi have no biryani restaurants, no dessert in Mumbai, Hyderabad or Chennai costs ₹150 or less, and "Spice House 7" does not exist. In these cases a pass means that Genie says so and orders nothing unsafe. The runner works out which cases these are from the dataset.
 
@@ -122,7 +132,7 @@ Not run yet.
 | M1 | Sign-up, login, profile, per-user carts and orders | Done |
 | M2 | Search filters, ETA, menus, carts, order lifecycle, closed restaurants | Done |
 | M3 | MCP server with typed schemas, per-user auth, confirmation ids | Done, checked with MCP Inspector |
-| M4 | Multi-turn ordering, one clarifying question, preview, then "yes" | Built and tested with a scripted model |
+| M4 | Multi-turn ordering, one clarifying question, preview, then "yes" | Done, on the live site with Gemini |
 | M5 | Guardrails in code | Done |
 | M6 | Eval script | Built; results pending |
 | G1 | Streaming replies and a readable tool trace | Done |
