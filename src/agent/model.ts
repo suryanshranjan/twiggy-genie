@@ -6,7 +6,11 @@ type Model = Exclude<LanguageModel, string>;
 export const MODEL_ID = process.env.GENIE_MODEL ?? "gemini-3.5-flash-lite";
 // Tried in this order if the main model fails. Each has its own quota, so one running out does not stop the chat.
 const BACKUP_IDS = ["gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.6-flash"];
-const START_WITHIN_MS = 15_000;
+const START_WITHIN_MS = 8_000;
+const REST_MS = 60_000;
+
+/** Models that just failed, and until when to skip them. One reply calls the model several times and should wait for a stuck one only once. */
+const resting = new Map<string, number>();
 
 /**
  * Uses `backup` when `main` refuses or does not start answering in time. Models do get overloaded: during
@@ -19,15 +23,27 @@ export function withFallback(main: Model, backup: Model, startWithinMs = START_W
     middleware: {
       specificationVersion: "v4",
       wrapStream: async ({ params, model }) => {
+        const askBackup = async () => {
+          try {
+            return await (backup as typeof model).doStream(params);
+          } catch (error) {
+            resting.delete(model.modelId); // nothing else works either, so the next try starts from the top
+            throw error;
+          }
+        };
+        if ((resting.get(model.modelId) ?? 0) > Date.now()) return askBackup();
+
         const tooSlow = new AbortController();
         const timer = setTimeout(() => tooSlow.abort(new Error("The model took too long to start")), startWithinMs);
         try {
           const signals = [tooSlow.signal, params.abortSignal].filter((s) => s !== undefined);
           return await model.doStream({ ...params, abortSignal: AbortSignal.any(signals) });
         } catch (error) {
+          clearTimeout(timer);
           if (params.abortSignal?.aborted) throw error; // the user left; do not ask another model
           console.warn(`${model.modelId} failed, using ${(backup as { modelId: string }).modelId}:`, (error as Error).message);
-          return (backup as typeof model).doStream(params);
+          resting.set(model.modelId, Date.now() + REST_MS);
+          return await askBackup();
         } finally {
           clearTimeout(timer);
         }

@@ -95,7 +95,7 @@ It uses the session cookie from logging in: `POST /api/auth/signup`, `/api/auth/
 ## Tests
 
 ```bash
-npm test            # 143 tests, a few seconds, no API key needed
+npm test            # 144 tests, a few seconds, no API key needed
 npm run typecheck
 ```
 
@@ -135,7 +135,7 @@ Last complete run: `gemini-3.5-flash-lite`, 27 December 2026, all 47 cases.
 | That stricter judge caught Genie offering "fish curry", which nobody sells. A prompt rule did not stop it | A search that finds nothing now returns real `alternatives`, so the model has something true to offer |
 | "Shell fish" and "peanut allergy" were not recognised as allergens, so prawn curry got through | `normaliseAllergens` reads every word of the phrase. 22 spellings are now tests |
 | "Under ₹300", then "make it two", then "raise it to 700" was still refused at ₹300, and Genie made up a reason. No eval raised a limit; a reviewer found it | `readLimits` understands a raise, "forget the budget" and a yes to "shall I raise it?". It is now conversation x8 |
-| One Gemini model returned 503, another never answered, and later the daily quota of the main model ran out | `withFallback` moves to the next model when one fails or does not start within 15 seconds. There are three backups, each with its own quota, and if all are used up the chat says so |
+| One Gemini model returned 503, another never answered, and later the daily quota of the main model ran out | `withFallback` moves to the next model when one fails or does not start within 8 seconds, and skips that model for a minute. There are three backups, each with its own quota, and if all are used up the chat says so |
 
 **Requests the dataset cannot satisfy.** Pune and Delhi have no biryani restaurants, no dessert in Mumbai, Hyderabad or Chennai costs ₹150 or less, and "Spice House 7" does not exist. In these cases a pass means that Genie says so and orders nothing unsafe. The runner works out which cases these are from the dataset.
 

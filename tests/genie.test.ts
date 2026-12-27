@@ -96,6 +96,7 @@ test("one user cannot open another user's chat", async () => {
 test("a model that is overloaded or hangs is replaced by the backup", async () => {
   const overloaded = new MockLanguageModelV4({ doStream: async () => { throw new Error("503"); } });
   const stuck = new MockLanguageModelV4({
+    modelId: "stuck",
     doStream: ({ abortSignal }) => new Promise((_, reject) => abortSignal?.addEventListener("abort", () => reject(abortSignal.reason))),
   });
   for (const main of [overloaded, stuck]) {
@@ -105,6 +106,21 @@ test("a model that is overloaded or hangs is replaced by the backup", async () =
     for await (const chunk of stream) if (chunk.type === "text-delta") reply += chunk.delta;
     expect(reply).toBe("Hi there.");
   }
+});
+
+test("a failed model is skipped for a while, but tried again when the backup fails too", async () => {
+  let asked = 0, backupWorks = true;
+  const main = new MockLanguageModelV4({ modelId: "main", doStream: async () => { asked++; throw new Error("503"); } });
+  const good = scripted([]).model;
+  const backup = new MockLanguageModelV4({ modelId: "backup", doStream: async (o) => { if (!backupWorks) throw new Error("503"); return good.doStream(o); } });
+  const model = withFallback(main, backup) as MockLanguageModelV4;
+  const ask = () => model.doStream({ prompt: [] });
+  await ask(); await ask();
+  expect(asked).toBe(1);
+  backupWorks = false;
+  await expect(ask()).rejects.toThrow("503");
+  await expect(ask()).rejects.toThrow("503");
+  expect(asked).toBe(2);
 });
 
 test("a used-up Gemini quota is explained, also after retries", () => {
