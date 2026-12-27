@@ -43,7 +43,7 @@ The password for all three is `twiggy-demo`, and the login page has a button for
 
 ## Connect an MCP client
 
-**Get a token.** Either log in, open your profile and choose *Create an access token*, or create a fresh test user:
+**Get a token.** Either log in, open the Profile page and choose *Create an access token*, or create a fresh test user:
 
 ```bash
 curl -X POST https://twiggy-genie-ten-flax.vercel.app/api/eval/token \
