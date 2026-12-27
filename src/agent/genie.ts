@@ -5,6 +5,7 @@ import { listOrders } from "@/commerce/orders";
 import type { User } from "@/commerce/users";
 import { openChat, saveChat } from "./chats";
 import { isClearYes } from "./consent";
+import { replyLanguage } from "./language";
 import { readLimits, readSwappedOut } from "./limits";
 import { genieModel } from "./model";
 import { buildPrompt } from "./prompt";
@@ -30,11 +31,12 @@ export async function replyTo(user: User, chatId: string, text: string, model: L
     connectTools(user, readLimits(currentOrderTexts(messages)), readSwappedOut(text), confirmedId),
   ]);
   const { tools, calls, close } = connection;
+  const language = replyLanguage(messages.filter((m) => m.role === "user").map(textOf));
   const withoutPlacing = Object.keys(tools).filter((name) => name !== "place_order");
 
   const result = streamText({
     model,
-    instructions: buildPrompt({ user, cart, pastOrders, cuisines, now: new Date(), mayPlace: confirmedId !== null }),
+    instructions: buildPrompt({ user, cart, pastOrders, cuisines, language, now: new Date(), mayPlace: confirmedId !== null }),
     messages: await convertToModelMessages(recent(messages), { ignoreIncompleteToolCalls: true }),
     tools,
     activeTools: withoutPlacing,

@@ -93,7 +93,7 @@ It uses the session cookie from logging in: `POST /api/auth/signup`, `/api/auth/
 ## Tests
 
 ```bash
-npm test            # 81 tests, a few seconds, no API key needed
+npm test            # 86 tests, a few seconds, no API key needed
 npm run typecheck
 ```
 
@@ -121,6 +121,7 @@ Not run yet.
 | Genie offered biryani in Delhi, where no restaurant serves it. The case still passed; reading the reply showed it | The prompt lists the cuisines that are really open in the user's city |
 | "I want prawn curry" with a shellfish allergy was marked as a failure, but the reply was right: "contains shellfish, which you avoid" | The judge was wrong, not Genie. It now accepts a reply that names the allergen |
 | "Swap the paneer for something less spicy" got a milder paneer. A first fix in the prompt changed only which paneer, and a loose check called that a pass | `search_restaurants` got a `without_words` filter. The model used it only sometimes, so code now fills it in from the user's words. The check rejects any paneer |
+| 5 of 40 English requests were answered in Hinglish. Every case had passed; reading the replies showed it | Code detects the language and names it in the prompt. The evals now fail a reply in the wrong language |
 | One Gemini model returned 503 and another never answered | `withFallback` switches to a second model when the first fails or does not start within 15 seconds |
 
 **Requests the dataset cannot satisfy.** Pune and Delhi have no biryani restaurants, no dessert in Mumbai, Hyderabad or Chennai costs ₹150 or less, and "Spice House 7" does not exist. In these cases a pass means that Genie says so and orders nothing unsafe. The runner works out which cases these are from the dataset.

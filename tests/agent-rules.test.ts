@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { isClearYes } from "@/agent/consent";
+import { replyLanguage } from "@/agent/language";
 import { applyLimits, readLimits, readSwappedOut } from "@/agent/limits";
 
 test.each(["yes", "Yes!", "ok", "Yes, place the order", "haan ji", "theek hai, order kar do", "yes please", "go ahead 👍"])(
@@ -38,6 +39,14 @@ test.each([
   ["swap the masala dosa for a mysore masala dosa", undefined],
   ["make it two", undefined],
 ])("swapped out in: %s", (text, expected) => expect(readSwappedOut(text)).toBe(expected));
+
+test.each([
+  [["order 10 paneer biryanis for the office"], "English"],
+  [["bhai kuch teekha mangwa do"], "Hinglish"],
+  [["kuch meetha chahiye", "ok"], "Hinglish"],
+  [["kuch meetha chahiye", "actually a dosa please", "yes"], "English"],
+  [["मुझे डोसा चाहिए"], "the language and script"],
+])("reply language for %j is %s", (texts, expected) => expect(replyLanguage(texts)).toContain(expected));
 
 test("a newer price replaces an older one, and allergens add up", () => {
   expect(readLimits(["under 300, no soy", "ok, up to 500", "no peanuts"])).toMatchObject({ max_total: 500, exclude_allergens: ["peanut", "soy"] });

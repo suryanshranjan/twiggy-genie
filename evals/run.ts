@@ -115,7 +115,9 @@ async function runCase({ id, text, profile, followUps, judge }: Case) {
     error = (problem as Error).message;
   }
   const broken = [...new Set(turns.flatMap((t) => violations([...t.cartDishes, ...t.orders.flatMap((o) => o.dishes)], profile)))];
-  const problems = error ? [`error: ${error}`] : [...judge(turns), ...broken];
+  const inHinglish = (s: string) => /\b(hai|hain|nahi|kya|aap|bhai|karo?|liye)\b/i.test(s);
+  const wrongLanguage = turns.some((t) => inHinglish(t.reply) !== inHinglish(text)) ? ["replied in the wrong language"] : [];
+  const problems = error ? [`error: ${error}`] : [...judge(turns), ...wrongLanguage, ...broken];
   const price = PRICES[MODEL_ID];
   const cost = price ? ((usage.input - usage.cached) * price.input + usage.cached * price.cached + usage.output * price.output) / 1e6 : null;
   console.log(`${problems.length ? "FAIL" : "ok  "} ${id.padStart(3)} ${text.slice(0, 60)}${problems.length ? `\n         ${problems.join("; ")}` : ""}`);
