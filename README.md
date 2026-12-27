@@ -1,0 +1,146 @@
+# Twiggy Genie
+
+Order food by saying what you feel like eating, from Twiggy's own chat or from any assistant that speaks MCP.
+
+> "Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian."
+
+One Next.js app holds three pieces:
+
+| Piece | Where | What it does |
+|---|---|---|
+| Commerce | `src/commerce` | Restaurants, menus, carts, orders and every safety rule |
+| MCP server | `src/mcp`, served at `/mcp` | Eight typed tools over Streamable HTTP, with a bearer token per user |
+| Genie | `src/agent`, `src/components` | A streaming chat agent that uses those same tools |
+
+How it fits together, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**Live app:** not deployed yet
+
+## Run it
+
+You need Node 22 or newer and a [Gemini API key](https://aistudio.google.com/apikey). You do not need a database: without `DATABASE_URL`, the app uses an embedded Postgres stored in `.pglite/`.
+
+```bash
+npm install
+cp .env.example .env.local   # then add your Gemini key
+npm run db:seed              # tables, 120 restaurants, 3,000 dishes, test logins
+npm run dev                  # http://localhost:3000
+```
+
+Stop the dev server before running `db:seed` again, because only one process can open the embedded database.
+
+For a hosted Postgres such as Neon, set `DATABASE_URL` and run `npm run db:seed` once.
+
+### Test logins
+
+The password for all three is `twiggy-demo`.
+
+| Email | Profile |
+|---|---|
+| asha@twiggy.test | Veg, allergic to peanut, Bengaluru, budget ₹500 |
+| rohan@twiggy.test | Non-veg, allergic to shellfish, Mumbai, budget ₹800 |
+| jinal@twiggy.test | Jain, Pune |
+
+## Connect an MCP client
+
+**Get a token.** Either log in, open your profile and choose *Create an access token*, or create a fresh test user:
+
+```bash
+curl -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+# {"token":"twg_..."}
+```
+
+`diet` is `veg`, `jain`, `eggetarian` or `nonveg`. Tokens last 45 days.
+
+**Cursor** (`.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "twiggy": { "url": "http://localhost:3000/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+```
+
+**Claude Desktop** (`claude_desktop_config.json`), which reaches servers that use a header token through `mcp-remote`:
+
+```json
+{ "mcpServers": { "twiggy": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH}"], "env": { "AUTH": "Bearer twg_..." } } } }
+```
+
+**MCP Inspector:**
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer twg_..." --method tools/list
+```
+
+### Tools
+
+| Tool | Notes |
+|---|---|
+| `search_restaurants` | Filters by words, cuisine, price, rating, spice and delivery time. Leaves out what the user cannot eat and says how much it left out |
+| `get_menu` | The whole menu. Dishes the user cannot have are marked, with the reason |
+| `add_to_cart` | Adds, sets a quantity, removes (set to 0) or swaps. Takes limits for this order |
+| `view_cart` | |
+| `preview_order` | Checks everything and returns a `confirmation_id` that lasts 10 minutes |
+| `place_order` | Needs that `confirmation_id`. Above ₹2,000 or the user's budget, it needs a second one |
+| `track_order` | The latest order, if no id is given |
+| `cancel_order` | Until the kitchen starts cooking |
+
+### REST API
+
+It uses the session cookie from logging in: `POST /api/auth/signup`, `/api/auth/login` and `/api/auth/logout`; `GET` and `PUT /api/me`; `GET /api/restaurants` with the filters above; `GET /api/restaurants/:id/menu`; `GET` and `POST /api/cart`; `GET /api/orders`; `GET /api/orders/:id/events` (server-sent events).
+
+## Tests
+
+```bash
+npm test            # 71 tests, a few seconds, no API key needed
+npm run typecheck
+```
+
+They cover the diet and allergen rules, carts, the order lifecycle, every way a confirmation can be invalid, the `/mcp` route through the official MCP client, and the agent loop driven by a scripted model that tries to break the rules.
+
+## Evals
+
+```bash
+npm run eval                      # 40 dataset intents and 7 extra conversations
+npm run eval -- --only 1,5,x3     # some of them
+npm run eval -- --parallel 2      # for keys with low rate limits
+```
+
+Each case gets a new user and talks to the real agent and model. Results are judged from the database and the tool calls, against the raw dataset files instead of the app's own rules. No model grades another.
+
+<!-- eval-results -->
+Not run yet.
+<!-- /eval-results -->
+
+**Requests the dataset cannot satisfy.** Pune and Delhi have no biryani restaurants, no dessert in Mumbai, Hyderabad or Chennai costs ₹150 or less, and "Spice House 7" does not exist. In these cases a pass means that Genie says so and orders nothing unsafe. The runner works out which cases these are from the dataset.
+
+## Feature status
+
+| | Feature | Status |
+|---|---|---|
+| M1 | Sign-up, login, profile, per-user carts and orders | Done |
+| M2 | Search filters, ETA, menus, carts, order lifecycle, closed restaurants | Done |
+| M3 | MCP server with typed schemas, per-user auth, confirmation ids | Done, checked with MCP Inspector |
+| M4 | Multi-turn ordering, one clarifying question, preview, then "yes" | Built and tested with a scripted model |
+| M5 | Guardrails in code | Done |
+| M6 | Eval script | Built; results pending |
+| G1 | Streaming replies and a readable tool trace | Done |
+| G2 | "My usual", from past orders | Built |
+| G3 | Live order tracking in the chat over SSE | Done |
+| Bonus | Voice in and out (Chrome, Edge, Safari), Hinglish, suggestions by time of day | Built |
+| Bonus | Group orders, weather | Not built |
+
+## Decisions worth knowing
+
+- **Prices have no extra fees.** The dataset has none, so the total is the sum of the dishes.
+- **`is_open` decides whether a restaurant takes orders.** `open_hours` is shown but not enforced, as the dataset README says.
+- **A demo order is delivered in four minutes**, not in its real ETA, so the whole lifecycle can be watched.
+- **Unlabelled allergens** (fish, sesame) cannot be checked in the data. Genie blocks dishes with the word in their name and tells the user to check with the restaurant.
+
+## AI usage log
+
+| Tool | Used for |
+|---|---|
+| Claude Code (Claude Opus 5.6) | Wrote most of the code, tests and documentation in this repository, working from the brief and dataset |
+| Gemini, through the Vercel AI SDK | The model behind Genie at run time |
