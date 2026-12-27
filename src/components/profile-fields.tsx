@@ -23,7 +23,7 @@ export function ProfileFields({ user }: { user?: User }) {
         <legend>Allergies</legend>
         <div className="choices">
           {TRACKED_ALLERGENS.map((a) => (
-            <label key={a}><input type="checkbox" name="allergens" value={a} defaultChecked={user?.allergens.includes(a)} />{a.replace("_", " ")}</label>
+            <label key={a}><input type="checkbox" name="allergens" value={a} defaultChecked={user?.allergens.includes(a)} /><span>{a.replace("_", " ")}</span></label>
           ))}
         </div>
         <input name="other_allergens" placeholder="Anything else, separated by commas" aria-label="Other allergies" defaultValue={otherAllergens} maxLength={120} />

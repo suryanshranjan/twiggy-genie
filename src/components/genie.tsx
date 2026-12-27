@@ -72,7 +72,7 @@ export function Genie({ user, chat, starters }: Props) {
             <div className="hello">
               <h1>What would you like, {user.name.split(" ")[0]}?</h1>
               <p>
-                {user.diet === "nonveg" ? "Any diet" : `Only ${user.diet === "eggetarian" ? "veg and egg" : user.diet} dishes`}
+                {user.diet === "nonveg" ? "Any diet" : `Only ${user.diet === "eggetarian" ? "veg and egg" : user.diet === "jain" ? "Jain" : "veg"} dishes`}
                 {user.allergens.length > 0 && <>, nothing with {user.allergens.join(" or ").replace(/_/g, " ")}</>}, delivered to {user.address}.
               </p>
               <div className="starters">{starters.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}</div>

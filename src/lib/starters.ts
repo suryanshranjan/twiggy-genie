@@ -6,7 +6,7 @@ export function startersFor(now: Date, diet: Diet): string[] {
   const eatsMeat = diet === "nonveg";
   if (hour >= 5 && hour < 11) return ["Idli for breakfast, quickly", "A masala dosa under ₹250", "Kuch halka nashta chahiye"];
   if (hour >= 11 && hour < 16) {
-    return [eatsMeat ? "Chicken biryani for two" : "A light lunch under ₹300", "Something spicy in 40 minutes", "Lunch, my usual"];
+    return [eatsMeat ? "Chicken biryani for two" : "A light lunch under ₹300", "Something spicy in 40 minutes", "Something healthy for lunch"];
   }
   if (hour >= 16 && hour < 19) return ["A chaat under ₹200", "Kuch meetha, 200 ke andar", "A quick evening snack"];
   return [eatsMeat ? "Butter chicken and jeera rice" : "Jeera rice and something with gravy", "Dinner under ₹350", "Kuch teekha khana hai"];

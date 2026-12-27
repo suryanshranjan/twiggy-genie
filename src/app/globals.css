@@ -16,7 +16,7 @@
 html, body { height: 100%; }
 body { background: var(--ground); color: var(--ink); font: 400 1.0625rem/1.5 var(--sans), system-ui, sans-serif; }
 h1, h2, h3 { line-height: 1.15; font-weight: 650; text-wrap: balance; }
-h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); letter-spacing: -0.02em; }
+h1 { font-size: 1.75rem; }
 h3 { font-size: 1.1rem; }
 
 button, input, select { font: inherit; color: inherit; }
@@ -26,7 +26,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--leaf); border-color: var(--leaf); color: #fff; font-weight: 600; }
 button.primary:disabled { background: var(--line); border-color: var(--line); color: var(--muted); opacity: 1; }
 button[aria-pressed="true"] { background: var(--leaf-soft); border-color: var(--leaf); }
-input:not([type="radio"], [type="checkbox"]), select { width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 0.55rem 0.7rem; }
+input:not([type="radio"], [type="checkbox"]), select { width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 0 0.7rem; height: 2.75rem; }
 :focus-visible { outline: 2px solid var(--leaf); outline-offset: 1px; }
 
 .brand { font-weight: 700; font-size: 1.2rem; }
@@ -34,12 +34,14 @@ input:not([type="radio"], [type="checkbox"]), select { width: 100%; background: 
 .problem { color: var(--chilli); font-size: 0.95rem; }
 .note { color: var(--muted); font-size: 0.95rem; }
 
-/* Welcome */
-.welcome { min-height: 100%; display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(2rem, 6vw, 6rem); max-width: 72rem; margin: auto; padding: clamp(1.25rem, 5vw, 4rem); align-items: center; }
-.welcome section { display: grid; gap: 1.25rem; max-width: 32rem; }
-.welcome blockquote { background: var(--panel); border: 1px solid var(--line); padding: 0.9rem 1.1rem; border-radius: 8px; font-size: 1.2rem; }
+/* Log in */
+.welcome { max-width: 27rem; margin: auto; padding: clamp(1.5rem, 8vh, 5rem) 1.25rem 3rem; display: grid; gap: 1.25rem; }
+.welcome section { border-top: 1px solid var(--line); padding-top: 1.25rem; }
+.welcome h2 { font-size: 1rem; }
+.welcome ul { list-style: none; padding: 0; margin-top: 0.7rem; display: grid; gap: 0.5rem; }
+.welcome li button { width: 100%; display: grid; grid-template-columns: auto 3.5rem 1fr; gap: 0.6rem; align-items: center; text-align: left; }
+.welcome li button > span:last-child { color: var(--muted); }
 form { display: grid; gap: var(--gap); }
-.welcome form { background: var(--paper); padding: clamp(1.1rem, 3vw, 2rem); border: 1px solid var(--line); border-radius: 8px; }
 form label { display: grid; gap: 0.25rem; font-weight: 550; font-size: 0.98rem; }
 form label input, form label select { font-weight: 400; }
 fieldset { border: 0; padding: 0; display: grid; gap: 0.5rem; }
@@ -47,6 +49,8 @@ legend { font-weight: 550; font-size: 0.98rem; padding: 0; margin-bottom: 0.25re
 .choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .choices label { display: flex; align-items: center; gap: 0.35rem; font-weight: 400; border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; }
 .choices label:has(:checked) { background: var(--leaf-soft); border-color: var(--leaf); }
+.choices span::first-letter { text-transform: uppercase; }
+.choices span { display: inline-block; }
 .choices input { accent-color: var(--leaf); }
 .pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.75rem; }
 .tabs { display: flex; gap: 0.4rem; }
@@ -113,7 +117,6 @@ dialog section { border-top: 1px solid var(--line); margin-block: 1.25rem; paddi
 dialog pre { width: 100%; margin: 0; }
 
 @media (max-width: 54rem) {
-  .welcome { grid-template-columns: 1fr; align-items: start; }
   .app { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .cart { order: -1; grid-row: 2; align-self: start; z-index: 1; padding: 0.6rem 0.9rem; border: 0; border-bottom: 1px solid var(--line); max-height: 60dvh; }
   .cart summary { margin: 0; cursor: pointer; }
