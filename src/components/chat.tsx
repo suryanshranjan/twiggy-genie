@@ -22,7 +22,7 @@ export function Chat({ user, chat, starters }: Props) {
   const { refresh: refreshCart } = useCart();
   const spoke = useRef(false); // answer aloud only when the user asked aloud
   const sending = useRef(false); // a ref changes at once, so two quick sends cannot both get through
-  const end = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
 
   // The server keeps the history, so only the new text is sent.
   const transport = useMemo(() => new DefaultChatTransport({
@@ -31,6 +31,7 @@ export function Chat({ user, chat, starters }: Props) {
   }), [chat.id]);
   const { messages, sendMessage, status, error } = useChat({
     id: chat.id, messages: chat.messages, transport,
+    throttle: 150, // redrawing for every word kept Safari too busy to open another page
     onFinish: ({ message }) => { if (spoke.current) voice.speak(textOf(message)); },
   });
   const busy = status === "submitted" || status === "streaming";
@@ -47,7 +48,7 @@ export function Chat({ user, chat, starters }: Props) {
   // Refresh the cart as each tool finishes, not only at the end of the reply.
   const finishedTools = messages.at(-1)?.parts.filter((p) => p.type === "dynamic-tool" && p.state === "output-available").length ?? 0;
   useEffect(() => { if (finishedTools > 0) refreshCart(); }, [refreshCart, finishedTools]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, error, voice.problem]);
+  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [messages, error, voice.problem]);
 
   async function newChat() {
     await api("/api/chat", "PUT");
@@ -58,7 +59,7 @@ export function Chat({ user, chat, starters }: Props) {
   return (
     <div className="chat">
       {messages.length > 0 && <div className="chat-bar"><h1>Genie</h1><button disabled={busy} onClick={newChat}>New chat</button></div>}
-      <div className="log" role="log">
+      <div className="log" role="log" ref={log}>
         {messages.length === 0 && (
           <div className="hello">
             <h1>What would you like, {user.name.split(" ")[0]}?</h1>
@@ -79,7 +80,6 @@ export function Chat({ user, chat, starters }: Props) {
         {status === "submitted" && <p className="note">Genie is thinking…</p>}
         {error && <p className="problem" role="alert">{error.message.startsWith("{") ? JSON.parse(error.message).message : error.message}</p>}
         {voice.problem && <p className="problem" role="alert">{voice.problem}</p>}
-        <div ref={end} />
       </div>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
         <input value={voice.listening ? voice.hearing : draft} readOnly={voice.listening} onChange={(e) => setDraft(e.target.value)} placeholder={voice.listening ? "Speak now…" : "Something spicy under ₹300…"} aria-label="Message to Genie" maxLength={1000} autoFocus />
